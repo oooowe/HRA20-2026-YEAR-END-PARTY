@@ -77,10 +77,10 @@
     return w;
   }
 
-  // 가사 한 줄: 기본색 + 얇은 테두리 + 부드러운 그림자, progress만큼 왼쪽부터 강조색
+  // 가사 한 줄: 기본색 + 얇은 테두리 + 부드러운 그림자, fill 글자만큼 왼쪽부터 강조색
   const CUR_Y = H * 0.68, NEXT_Y = H * 0.85;
   const CUR_SIZE = 104, NEXT_SIZE = 74;
-  function lyricLine(ctx, text, y, baseSize, th, progress, alpha) {
+  function lyricLine(ctx, text, y, baseSize, th, fill, alpha) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'left';
@@ -98,6 +98,15 @@
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = th.base;
     ctx.fillText(text, x, y);
+    if (fill > 0) {
+      const n = Math.floor(fill), at = (k) => ctx.measureText(text.slice(0, k)).width;
+      const fw = at(n) + (at(Math.min(n + 1, text.length)) - at(n)) * (fill - n);
+      ctx.beginPath();
+      ctx.rect(x - 10, y - size, 10 + fw, size * 2);
+      ctx.clip();
+      ctx.fillStyle = th.wipe;
+      ctx.fillText(text, x, y);
+    }
     ctx.restore();
     return { x, size };
   }
@@ -224,7 +233,7 @@
         if (v.beforeFirst) { titleCard(ctx, song, th, logo); corner = false; break; }
         drawWatermark(ctx, logo, th, state.time || 0, state.markOpacity == null ? 0.5 : state.markOpacity);
         if (v.current) {
-          lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.progress, 1);
+          lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.fill, 1);
         }
         if (v.next) lyricLine(ctx, v.next.text, NEXT_Y, NEXT_SIZE, th, 0, 0.5);
         break;
@@ -346,7 +355,7 @@
 
   window.karaoke = { canvas, audio, start, getTime, getTotal: () => (timeline ? timeline.total : null) };
 
-  fetch(song.timing + '?v=27')
+  fetch(song.timing + '?v=28')
     .catch((e) => { e.fetchFailure = true; throw e; })
     .then((r) => { if (!r.ok) { const er = new Error('HTTP ' + r.status); er.fetchFailure = true; throw er; } return r.json(); })
     .then((timing) => { timeline = KaraokeEngine.buildTimeline(song, timing); })

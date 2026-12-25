@@ -15,7 +15,7 @@
       audioStart,
       audioDuration: timing.audioDuration,
       total: audioStart + timing.audioDuration + o.outroSec,
-      lines: song.lines.map((text, i) => ({ text, start: timing.lines[i].start, end: timing.lines[i].end })),
+      lines: song.lines.map((text, i) => ({ text, start: timing.lines[i].start, end: timing.lines[i].end, syl: timing.lines[i].syl })),
     };
   }
 
@@ -88,6 +88,18 @@
     if (!next || next.start - L.end >= o.interludeMinGap - 1e-9) return L.end;
     return Math.max(next.start - SWITCH_LEAD, (L.start + next.start) / 2);
   }
+  // 색이 채워진 글자 수. syl = [[글자 위치, 부르기 시작하는 시각], ...], 없으면 null(색을 채우지 않음).
+  const SYL_MAX = 0.9; // 한 글자를 채우는 최대 시간. 구절 사이에서 쉴 때는 색도 멈춘다
+  function fillAt(L, a) {
+    if (!L.syl) return null;
+    let k = -1;
+    while (k + 1 < L.syl.length && L.syl[k + 1][1] <= a) k++;
+    if (k < 0) return 0;
+    const [from, s] = L.syl[k], next = L.syl[k + 1];
+    const to = next ? next[0] : L.text.length;
+    const dur = Math.min((next ? next[1] : L.end) - s, SYL_MAX);
+    return from + (to - from) * Math.min(1, (a - s) / dur);
+  }
   // 고정 2줄: 지금 부르는(또는 곧 부를) 줄 + 그다음 줄. 첫 줄 LEAD초 전까지는 제목 카드.
   function pairAt(tl, t) {
     const o = tl.opts, lines = tl.lines;
@@ -104,7 +116,7 @@
     const prevEnd = j === 0 ? 0 : holdEnd(o, lines, j - 1);
     let dots = null;
     if (a < st && st - prevEnd >= o.interludeMinGap - 1e-9) dots = dotsAt(o, a, st);
-    out.current = { index: j, text: lines[j].text, progress: Math.min(1, Math.max(0, (a - st) / (he - st))), dots };
+    out.current = { index: j, text: lines[j].text, progress: Math.min(1, Math.max(0, (a - st) / (he - st))), fill: fillAt(lines[j], a), dots };
     if (j + 1 < lines.length) out.next = { index: j + 1, text: lines[j + 1].text };
     return out;
   }

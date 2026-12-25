@@ -182,3 +182,33 @@ test('타이밍 줄 수가 다르면 오류', () => {
     assert.strictEqual(at(40).current, null);
   });
 }
+
+// ---- 글자 단위 색 채우기 ----
+{
+  const { buildTimeline: bt, pairAt } = require('./engine.js');
+  const tl = bt({ lines: ['가나 다', '라'] }, { audioDuration: 20, lines: [{ start: 1, end: 6, syl: [[0, 1], [1, 1.5], [3, 5]] }, { start: 8, end: 9 }] });
+  const fill = (a) => pairAt(tl, tl.audioStart + a).current.fill;
+  test('fill: 글자 시각에 맞춰 차고, 쉬는 동안에는 멈춘다', () => {
+    assert.strictEqual(fill(0.5), 0);
+    assert.strictEqual(fill(1.25), 0.5);
+    assert.strictEqual(fill(1.5), 1);
+    assert.strictEqual(fill(4), 3);
+    assert.strictEqual(fill(4.9), 3);
+    assert.strictEqual(fill(5.5), 3.5555555555555554);
+    assert.strictEqual(fill(7), 4);
+  });
+  test('fill: 글자 시각이 없는 줄은 채우지 않는다', () => {
+    assert.strictEqual(fill(8.5), null);
+  });
+  test('실제 곡: 글자 시각은 순서대로이고 줄 안에 들어 있다', () => {
+    const songs = require('./songs.js');
+    for (const id of Object.keys(songs)) require('./timings/' + id + '.json').lines.forEach((l, i) => {
+      if (!l.syl) return;
+      assert.strictEqual(l.syl[0][1], l.start);
+      l.syl.forEach(([c, s], k) => {
+        assert.match(songs[id].lines[i][c], /[가-힣A-Za-z]/);
+        assert.ok(s < (l.syl[k + 1] || [0, l.end])[1], `${id} ${i + 1}번 줄`);
+      });
+    });
+  });
+}
