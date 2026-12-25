@@ -13,7 +13,9 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 .idle{cursor:none}
 .idle #full{opacity:0;pointer-events:none}
 @keyframes in{from{opacity:0}}
+.embed #stage{animation:none}
 </style>
+<script>if(parent!==window)document.documentElement.className="embed"; // 발표 화면 안에서는 검은 화면에서 시작하지 않음</script>
 </head>
 <body>
 <main id="stage">
@@ -183,7 +185,7 @@ function particles(t,dt){
 }
 
 let last=0,time=0;
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;draw(time);particles(time,dt);requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;draw(time);particles(time,dt);window.ready=true;requestAnimationFrame(frame);}
 
 const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});
 $('full').onclick=full; stage.ondblclick=full;
