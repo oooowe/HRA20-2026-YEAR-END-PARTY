@@ -40,26 +40,32 @@ void main(){
   for(int i=0;i<NF;i++){
     vec4 f=flames[i]; float s=float(i)*17.3;           // x, 밑동 y, 반너비, 높이
     float up=(f.y-p.y)/f.w;
-    float m=(1.-smoothstep(.7,1.5,abs(p.x-f.x)/f.z))*smoothstep(-.05,.2,up)*(1.-smoothstep(1.,1.5,up));
-    float fl=.6*noise(vec2(t*2.3,s))+.4*noise(vec2(t*6.5,s+5.));
-    off.x+=m*up*f.z*.75*(noise(vec2(p.y/f.w*2.5+t*2.6,s))-.5);
-    off.y+=m*up*f.w*.30*(noise(vec2(t*3.4,s+9.))-.4);
-    heat+=m*(fl-.36)*1.1;
+    float m=(1.-smoothstep(1.,1.6,abs(p.x-f.x)/f.z))*smoothstep(-.12,-.02,up)*(1.-smoothstep(1.,1.5,up));
+    float fl=.7*noise(vec2(t*.9,s))+.3*noise(vec2(t*2.6,s+5.));   // 천천히 숨 쉬는 밝기
+    // 모양은 거의 고정하고, 안쪽 밝기만 아래에서 위로 흘러가게 함
+    float big=smoothstep(28.,56.,f.w), rise=t*(1.3+.25*fract(s*.37));
+    vec2 n=vec2((p.x-f.x)/f.z*1.3+s,(p.y-f.y)/f.w*2.2+rise);
+    float a=.65*noise(n)+.35*noise(n*2.2+vec2(9.,rise*.7));
+    off+=m*big*pow(clamp(up,0.,1.2),2.)*(vec2(noise(n*1.6+17.),noise(n*1.6+31.))-.5)*vec2(3.,5.);
+    heat=max(heat,m*(.75+.35*fl+(a-.5)*.5*big));
     vec2 d=(p-vec2(f.x,f.y-f.w*.45))/(f.w*1.9+22.);
-    halo+=exp(-dot(d,d)*2.2)*(.10+.45*fl)*min(1.,f.w/60.+.35);
+    halo+=exp(-dot(d,d)*2.2)*(.20+.22*fl)*min(1.,f.w/60.+.35);
   }
   vec2 q=(p+off)/vec2(1920,1080);
   vec3 c=texture(tex,q).rgb, soft=textureLod(tex,q,5.).rgb, wide=textureLod(tex,q,6.5).rgb;
   float title=box(p,vec2(690,360),vec2(1235,695),4.);
-  c*=1.+max(heat,.0)*smoothstep(.12,.5,lum(c));
-  c*=mix(vec3(1),vec3(1.2,.92,.58),clamp(-heat*5.,0.,1.)*smoothstep(.2,.6,lum(c)));
+  // 불꽃은 원본 질감 그대로 두고 밝기와 따뜻한 빛 번짐만 더함
+  float hot=smoothstep(.15,.5,lum(c))*heat;
+  c*=mix(vec3(1),vec3(1.30,1.12,.86)*(.45+.62*heat),clamp(hot,0.,1.));
+  vec3 bloom=textureLod(tex,q,4.).rgb;
+  c+=vec3(1.,.62,.24)*smoothstep(.16,.5,lum(bloom))*heat*heat*.20*(1.-title);
   c+=vec3(1.,.48,.14)*halo*.26*(1.-title);
 
   // 트리 전구와 식탁 불빛, 사진 속 눈: 주변보다 밝은 점만 골라 따로 깜빡임
   vec2 e=abs(p-vec2(960,540));                          // 테두리 선이 있는 좁은 띠
   float inF=max(max(ln(e.x,890.,4.),ln(e.x,872.,2.5))*step(e.y,432.),max(ln(e.y,478.,4.),ln(e.y,460.,2.5))*step(e.x,844.));
   inF=max(inF,ln(length(e-vec2(890,478)),48.,4.)*step(e.x,893.)*step(e.y,481.));
-  float pt=smoothstep(.05,.28,lum(c)-lum(soft))*(1.-title)*(1.-inF);
+  float pt=smoothstep(.05,.28,lum(c)-lum(soft))*(1.-title)*(1.-inF)*(1.-smoothstep(0.,.25,heat));
   float tree=max(max(ell(p,vec2(1706,800),vec2(130,260)),ell(p,vec2(1364,780),vec2(62,170))),
                  max(ell(p,vec2(1010,760),vec2(110,170)),box(p,vec2(900,860),vec2(1620,1005),20.)*.4));
   pt*=1.-.85*smoothstep(.22,.42,c.r-c.b);              // 주황색 벽과 얼굴은 제외하고 흰 전구만
@@ -139,6 +145,8 @@ const snow=Array.from({length:150},()=>{const z=Math.random();return{x:rnd(820,W
 // 별빛이 터지는 자리: 글자, 테두리 장식, 트리, 잔
 const SPOTS=[[822,466],[925,452],[1012,470],[1092,450],[1112,492],[858,580],[960,665],[714,382],[1196,382],[960,61],[960,1018],[70,540],[1850,540],
  [1699,540],[1672,680],[1735,730],[1650,830],[1745,850],[1700,910],[1364,650],[1345,730],[1390,820],[1020,700],[1040,790],[770,852],[142,830],[715,930]];
+// 화로에서 가끔 피어오르는 작은 불티
+const FIRES=FLAMES.filter(f=>f[3]>=70), embers=[];
 const glints=[]; let nextGlint=1.2, trail=null, nextTrail=6, sparks=[];
 const put=(im,x,y,r,a)=>{if(a>.004){g.globalAlpha=Math.min(1,a);g.drawImage(im,(x-r)*S,(y-r)*S,2*r*S,2*r*S);}};
 // 제목 뒤에서는 알갱이를 흐리게 해서 글자가 또렷하게 보이도록 함
@@ -154,6 +162,10 @@ function particles(t,dt){
   for(const d of dust){d.y-=d.v*dt;if(d.y<-15){d.y=H+15;d.x=rnd(0,W);}
     const x=d.x+Math.sin(t*.35+d.p)*30;
     put(GOLD,x,d.y,d.r,(.1+.9*Math.pow(.5+.5*Math.sin(t*d.s+d.p),3))*clear(x,d.y));}
+  for(const f of FIRES)if(Math.random()<dt*.9)
+    embers.push({x:f[0]+rnd(-.5,.5)*f[2],y:f[1]-f[3]*rnd(.5,.95),v:rnd(28,60),p:rnd(0,7),t0:t,l:rnd(1.4,3),r:rnd(2.5,5)});
+  for(let i=embers.length;i--;){const q=embers[i],k=(t-q.t0)/q.l;if(k>=1){embers.splice(i,1);continue;}
+    put(GOLD,q.x+Math.sin(t*1.6+q.p)*9*k,q.y-q.v*q.l*k,q.r,Math.sin(Math.PI*Math.sqrt(k))*.8);}
   if(t>nextGlint){nextGlint=t+rnd(.18,.65);const q=SPOTS[Math.random()*SPOTS.length|0];
     glints.push({x:q[0]+rnd(-4,4),y:q[1]+rnd(-4,4),t0:t,l:rnd(.9,1.8),r:rnd(26,72)});}
   for(let i=glints.length;i--;){const q=glints[i],k=(t-q.t0)/q.l;if(k>=1){glints.splice(i,1);continue;}
