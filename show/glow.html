@@ -30,9 +30,6 @@ precision highp float;
 uniform sampler2D tex; uniform float t; uniform float lightY; uniform vec4 skip;
 in vec2 uv; out vec4 col;
 // 좌표는 모두 1920x1080 기준
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 // 흐린 그림을 네모 자국 없이 읽기 (4번 나눠 읽는 B-스플라인)
 vec3 blurAt(vec2 u,float lod){
   vec2 sz=vec2(textureSize(tex,int(lod))),q=u*sz-.5,f=fract(q);q-=f;

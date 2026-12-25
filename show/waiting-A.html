@@ -32,7 +32,8 @@ precision highp float;
 uniform sampler2D tex,big,small; uniform float t;
 in vec2 uv; out vec4 col;
 // 좌표는 모두 1920x1080 기준
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// 정수로만 섞는 난수: 그래픽카드마다 반올림이 달라 네모 경계가 생기던 문제를 막음
+float hash(vec2 p){uvec2 q=uvec2(ivec2(p)+65536);uint h=q.x*1597334677u^q.y*3812015801u;h=(h^(h>>16))*2246822519u;h^=h>>13;return float(h>>8)/16777215.;}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
