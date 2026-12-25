@@ -30,13 +30,17 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button id="full" type="button">전체 화면</button>
 <script>
 // ===== 화면 구성 =====
-// 화면 이름은 PPT 번호와 같고, "8-quiz"만 8번 그림 다음에 끼워 넣은 퀴즈 화면입니다.
+// 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 셋입니다:
+// "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
 // 마무리 영상이 오면 show/ 폴더에 넣고 아래에 30: { video: "closing.mp4" } 를 추가하세요.
 const SEQ = Array.from({ length: 32 }, (_, i) => String(i + 1));
+SEQ.splice(SEQ.indexOf("24") + 1, 0, "waiting-B");
 SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
+SEQ.unshift("waiting-A");
 const TOTAL = SEQ.length;
 const SPECIAL = {
+  "waiting-A": { page: "waiting-A.html" }, "waiting-B": { page: "waiting-B.html" },
   3: { page: "glow.html?n=03&v=5" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=3" }, 31: { page: "glow.html?n=31&v=5" },
   7: { set: 0 }, "8-quiz": { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
 };
