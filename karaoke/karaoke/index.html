@@ -29,10 +29,10 @@
 <a id="back" data-fade href="../">← 노래 고르기 (Esc)</a>
 <div id="hint">스페이스바 또는 클릭으로 시작</div>
 <div id="err" hidden></div>
-<script src="engine.js?v=29"></script>
-<script src="songs.js?v=29"></script>
-<script src="player.js?v=29"></script>
-<script>if (new URLSearchParams(location.search).get('record') === '1') document.write('<script src="record.js?v=29"><\/script>');</script>
+<script src="engine.js?v=30"></script>
+<script src="songs.js?v=30"></script>
+<script src="player.js?v=30"></script>
+<script>if (new URLSearchParams(location.search).get('record') === '1') document.write('<script src="record.js?v=30"><\/script>');</script>
 <script>
   // 링크 이동 시 부드럽게 페이드 아웃
   function leaveTo(url) { document.body.classList.add('leaving'); setTimeout(() => { location.href = url; }, 330); }
@@ -45,7 +45,7 @@
 <script>
   // 예전 화면이 캐시에 남아 있으면 새 버전으로 다시 불러오기
   (function () {
-    var V = '29';
+    var V = '30';
     fetch('../version.txt' + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (v) {
       v = v.trim();
       var u = new URL(location.href);

@@ -355,7 +355,7 @@
 
   window.karaoke = { canvas, audio, start, getTime, getTotal: () => (timeline ? timeline.total : null) };
 
-  fetch(song.timing + '?v=29')
+  fetch(song.timing + '?v=30')
     .catch((e) => { e.fetchFailure = true; throw e; })
     .then((r) => { if (!r.ok) { const er = new Error('HTTP ' + r.status); er.fetchFailure = true; throw er; } return r.json(); })
     .then((timing) => { timeline = KaraokeEngine.buildTimeline(song, timing); })
