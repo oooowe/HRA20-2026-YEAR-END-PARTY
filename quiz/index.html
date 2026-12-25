@@ -207,7 +207,7 @@ function render(err) {
   const answered = myAns && myAns.qi === S.qi;
   switch (S.ph) {
     case "lobby":
-      key("lobby", () => `<div class="center talking"><div class="pill">${esc(S.title || "세트 " + (S.set || 0))}</div><div class="bubble top">${S.ids.includes(me.pid) ? "입학 완료! 곧 시험을 시작할게요~" : "입학 명부에 이름을 올리는 중이에요…"}</div>
+      key("lobby" + (sc && sc[5] ? "W" : ""), () => `<div class="center talking"><div class="pill">${esc(S.title || "세트 " + (S.set || 0))}</div><div class="bubble top">${sc && sc[5] ? "명예 마법사님, 이번에도 함께 풀어요!<br>순위표에만 나오지 않아요~" : S.ids.includes(me.pid) ? "입학 완료! 곧 시험을 시작할게요~" : "입학 명부에 이름을 올리는 중이에요…"}</div>
         <div class="hat-sm">${hatSVG()}</div><p class="muted">지금 <b id="joinedCnt">${S.ids.length}</b>명의 마법사가 모였어요</p>
         <p class="muted desk-only">노트북에서는 숫자키 1·2·3·4로도 답할 수 있어요.</p></div>`, () => { const c = $("#joinedCnt"); if (c) c.textContent = S.ids.length; });
       break;
@@ -269,7 +269,7 @@ function revealScreen() {
     <h2>${survey ? "답해줘서 고마워요!" : st === 1 ? "정답!" : st === 0 ? "땡!" : "시간 초과"}</h2>
     ${survey ? "" : st === 1 ? `<div class="gain">+${gain.toLocaleString()}</div>${speedTag ? `<div class="pill">${speedTag}</div>` : ""}` : `<p>정답은 <b>“${esc(q.ch[c])}”</b></p>`}
     <p class="muted">${esc(pick(st === 1 ? LINES.right : LINES.wrong))}</p>
-    ${sc ? (won ? `<div class="pill">이미 1등을 해서 등수 집계에서 제외돼요 · ${sc[0].toLocaleString()}점</div>` : `<div class="pill">현재 ${sc[1]}위 · ${sc[0].toLocaleString()}점</div>`) : ""}</div>`;
+    ${sc ? (won ? `<div class="pill">🏆 명예 마법사 · 내 점수 ${sc[0].toLocaleString()}점</div>` : `<div class="pill">현재 ${sc[1]}위 · ${sc[0].toLocaleString()}점</div>`) : ""}</div>`;
   if (!isDesk()) return card;
   return `<div class="qscreen"><div class="qleft"><div class="say"><div>${hatSVG()}</div><div class="bubble">${esc(q.text)}</div></div>
       <div class="grid">${q.ch.map((t, i) => `<div class="ans c${i} ${i === c ? "right" : "dim"} ${myAns && myAns.qi === S.qi && myAns.c === i ? "picked" : ""}">${icon(i)}<span>${esc(t)}</span>${i === c ? '<span class="k">✔</span>' : ""}</div>`).join("")}</div></div>
@@ -280,16 +280,16 @@ function topList() {
 }
 function boardScreen() {
   const sc = S.sc && S.sc[me.pid], won = sc ? sc[5] : 0;
-  const mine = `<div class="center"><p class="muted">나의 순위</p><div class="rankbig">${won ? "🏆" : sc ? sc[1] : "-"}${won ? "" : '<span style="font-size:.4em">위</span>'}</div>
-    <div class="pill">${won ? "1등을 해서 등수 제외 · " : ""}${sc ? sc[0].toLocaleString() : 0}점</div><p class="muted">${esc(pick(LINES.board))}</p></div>`;
+  const mine = `<div class="center"><p class="muted">${won ? "명예 마법사" : "나의 순위"}</p><div class="rankbig">${won ? "🏆" : sc ? sc[1] : "-"}${won ? "" : '<span style="font-size:.4em">위</span>'}</div>
+    <div class="pill">${won ? "내 점수 " : ""}${sc ? sc[0].toLocaleString() : 0}점</div><p class="muted">${esc(pick(LINES.board))}</p></div>`;
   return isDesk() ? `<div class="board-d">${mine}<div><h2 class="title-deco" style="margin-bottom:14px">TOP 5</h2>${topList()}</div></div>` : mine;
 }
 function endScreen() {
   const sc = S.sc && S.sc[me.pid], r = sc ? sc[1] : 0, won = sc ? sc[5] : 0;
   const medal = won ? "🏆" : r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : "🎓";
   return `<div class="center talking"><div class="big" style="font-size:80px">${medal}</div>
-    <h1 class="title-deco" style="font-size:28px">${won ? "이미 1등을 하셨어요!" : r && r <= 3 ? "최고의 마법사!" : "시험 종료!"}</h1>
-    <div class="rankbig">${won ? "-" : r || "-"}<span style="font-size:.4em">위</span></div><div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div>
+    <h1 class="title-deco" style="font-size:28px">${won ? "명예 마법사, 이번에도 멋졌어요!" : r && r <= 3 ? "최고의 마법사!" : "시험 종료!"}</h1>
+    ${won ? "" : `<div class="rankbig">${r || "-"}<span style="font-size:.4em">위</span></div>`}<div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div>
     ${topList()}<p class="muted">함께해서 즐거웠어요! Mischief Managed!</p></div>`;
 }
 

@@ -84,7 +84,7 @@ function fit() { const z = zoom(); if (quiz) quiz.style.cssText = `width:${100 /
 addEventListener("resize", fit);
 // 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
 function openQuiz({ set, name = "" }) {
-  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=17`;
+  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=18`;
   if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set, name); else quiz.src = url; return; }
   quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
   quiz.src = url;

@@ -283,7 +283,8 @@ function reveal() {
   const q = Q(), mult = q.points ?? 1;
   const before = sorted(); before.forEach((p, i) => (p.prevRank = p.rank || i + 1));
   // 답을 보낸 순서(G.ans는 받은 순서 그대로 쌓임) 중 정답만 추려서 1·2·3등 보너스
-  const correctOrder = Object.keys(G.ans).filter((id) => G.ans[id].c === q.answer);
+  // (지난 세트 1등은 기본 점수만 받고, 보너스 순서는 순위를 겨루는 사람끼리만 셈)
+  const correctOrder = Object.keys(G.ans).filter((id) => G.ans[id].c === q.answer && G.players[id] && !isOut(G.players[id]));
   for (const [id, p] of Object.entries(G.players)) {
     const a = G.ans[id];
     const ok = !!a && (mult === 0 || a.c === q.answer);
@@ -425,7 +426,7 @@ function render(soft) {
   } else if (G.phase === "board") {
     const top = sorted().slice(0, 5);
     const winner = isLast() && G.lastWinnerId && G.players[G.lastWinnerId];
-    const banner = winner ? `<div class="winbanner">🏆 이번 세트의 1등은 <b>${esc(winner.name)}</b>님! 축하해요~<br><small>(다음 세트부터는 등수에서 제외돼요)</small></div>` : "";
+    const banner = winner ? `<div class="winbanner">🏆 이번 세트의 1등은 <b>${esc(winner.name)}</b>님! 축하해요~<br><small>(다음 세트도 퀴즈는 함께해요. 순위표에만 나오지 않아요)</small></div>` : "";
     v.innerHTML = `<div class="board">
       <div>${banner}<h2 class="title-deco">${isLast() ? "최종 순위 발표 직전!" : "현재 순위"}</h2><div class="rank">${top.map((p, i) => {
         const mv = p.prevRank && p.prevRank > p.rank ? `▲${p.prevRank - p.rank}` : "";
