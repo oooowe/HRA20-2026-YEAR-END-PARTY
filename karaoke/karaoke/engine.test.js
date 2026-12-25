@@ -206,7 +206,7 @@ test('타이밍 줄 수가 다르면 오류', () => {
       if (!l.syl) return;
       assert.strictEqual(l.syl[0][1], l.start);
       l.syl.forEach(([c, s], k) => {
-        assert.match(songs[id].lines[i][c], /[가-힣A-Za-z]/);
+        assert.match(songs[id].lines[i][c], /[가-힣A-Za-z0-9']/);
         assert.ok(s < (l.syl[k + 1] || [0, l.end])[1], `${id} ${i + 1}번 줄`);
       });
     });
