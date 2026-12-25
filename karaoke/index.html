@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HRA 2026 · 세이렌의 멜로디</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070d16; --ink: #f1e6cb; --muted: #b5a988; --gold: #e4cc96; --gold-deep: #b8954f;
+    --serif: "Cinzel", Georgia, "Times New Roman", serif;
+    --kr: "Gowun Batang", "Apple SD Gothic Neo", "Malgun Gothic", serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font-family: var(--kr); line-height: 1.7; overflow-x: hidden; }
+
+  /* 배경: 달밤의 성 (초대장 사이트와 같은 사진) + 안개 + 반짝이 */
+  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .bg-img { position: absolute; inset: -4%;
+    background: url("https://images.unsplash.com/photo-1641661541232-4ca8993794e2?w=2000&q=70&auto=format&fit=crop") center 40% / cover no-repeat;
+    animation: kenburns 40s ease-in-out infinite alternate; }
+  .bg::after { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 20%, transparent 0%, rgba(7,13,22,.35) 55%, rgba(7,13,22,.92) 100%),
+                linear-gradient(to bottom, rgba(7,13,22,.35), rgba(7,13,22,.6) 50%, rgba(7,13,22,.95)); }
+  @keyframes kenburns { to { transform: scale(1.08) translate(-1%, -1%); } }
+  .mist { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .55; }
+  .mist::before, .mist::after { content: ""; position: absolute; left: -50%; width: 200%; height: 45%; bottom: 0;
+    background: radial-gradient(ellipse at 30% 70%, rgba(200,210,230,.18), transparent 60%),
+                radial-gradient(ellipse at 70% 80%, rgba(200,210,230,.14), transparent 55%);
+    filter: blur(20px); animation: drift 60s linear infinite; }
+  .mist::after { bottom: 10%; opacity: .6; animation-duration: 90s; animation-direction: reverse; }
+  @keyframes drift { to { transform: translateX(25%); } }
+  .fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .spark { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff6d5;
+    box-shadow: 0 0 6px 2px rgba(255,230,160,.6); opacity: 0; animation: spark 6s ease-in-out infinite; }
+  @keyframes spark { 20%, 80% { opacity: .9; } 100% { transform: translateY(-80px); opacity: 0; } }
+
+  body { animation: pageIn .6s ease both; }
+  body.leaving { animation: pageOut .35s ease forwards; }
+  @keyframes pageIn { from { opacity: 0; } }
+  @keyframes pageOut { to { opacity: 0; } }
+  main { position: relative; z-index: 3; max-width: 620px; margin: 0 auto; text-align: center;
+    padding: clamp(36px, 9vh, 90px) 18px calc(40px + env(safe-area-inset-bottom)); }
+  .logo { width: min(150px, 38vw); height: auto; display: block; margin: 0 auto 22px;
+    filter: drop-shadow(0 0 18px rgba(228,204,150,.35)) drop-shadow(0 4px 12px rgba(0,0,0,.8)); }
+  .eyebrow { font-family: var(--serif); letter-spacing: .32em; font-size: 11px; color: var(--gold-deep); margin: 0; }
+  h1 { font-family: "Cinzel Decorative", var(--serif); color: var(--gold); margin: 8px 0 0; line-height: 1.05;
+    font-size: clamp(44px, 11vw, 84px); text-shadow: 0 0 30px rgba(228,204,150,.35), 0 4px 18px rgba(0,0,0,.8); }
+  .h1-sub { font-family: var(--kr); font-weight: 700; letter-spacing: .2em; color: var(--gold); margin: 10px 0 6px; font-size: clamp(18px, 4vw, 24px); }
+  .lead { color: #ddd2b6; margin: 0 auto 34px; text-shadow: 0 2px 8px rgba(0,0,0,.9); }
+
+  /* 노래 카드: 금테 두른 마법 두루마리 */
+  a.song { position: relative; display: block; text-decoration: none; color: var(--ink); margin: 0 0 18px; padding: 26px 22px 24px;
+    background: linear-gradient(160deg, rgba(20,28,44,.82), rgba(10,14,24,.88));
+    border: 1px solid rgba(228,204,150,.45); border-radius: 14px;
+    box-shadow: 0 0 0 4px rgba(7,13,22,.6), 0 0 0 5px rgba(228,204,150,.18), 0 18px 40px rgba(0,0,0,.55);
+    backdrop-filter: blur(4px); -webkit-tap-highlight-color: transparent; transition: transform .2s, box-shadow .2s; }
+  a.song:hover, a.song:focus-visible, a.song:active { transform: translateY(-3px);
+    box-shadow: 0 0 0 4px rgba(7,13,22,.6), 0 0 0 5px rgba(228,204,150,.45), 0 0 28px rgba(228,204,150,.25), 0 18px 40px rgba(0,0,0,.55); }
+  a.song::before, a.song::after { content: "✦"; position: absolute; top: 12px; color: var(--gold-deep); font-size: 13px; }
+  a.song::before { left: 14px; } a.song::after { right: 14px; }
+  a.song small { display: block; font-family: var(--serif); letter-spacing: .28em; font-size: 10px; color: var(--gold-deep); }
+  a.song b { display: block; font-size: clamp(26px, 7vw, 34px); color: var(--gold); margin: 6px 0 4px; overflow-wrap: anywhere;
+    text-shadow: 0 0 16px rgba(228,204,150,.25); }
+  a.song span { display: block; color: #ddd2b6; font-size: 16px; }
+  a.song i { display: inline-block; margin-top: 12px; font-style: normal; font-size: 14px; color: var(--gold);
+    border: 1px solid rgba(228,204,150,.4); border-radius: 999px; padding: 4px 16px; }
+
+  footer { margin-top: 30px; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--gold); }
+  .foot-sign { font-family: var(--serif); letter-spacing: .25em; font-size: 11px; margin-top: 10px; color: var(--gold-deep); }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="bg-img"></div><div class="mist"></div><div class="fx" id="fx"></div></div>
+<main>
+  <img class="logo" src="assets/hra-logo-white.png" alt="HRA">
+  <p class="eyebrow">THE SIREN'S MELODY</p>
+  <h1>HRA 2026</h1>
+  <p class="h1-sub">세이렌의 멜로디</p>
+  <p class="lead">부를 노래를 골라 주세요. 마법의 무대가 시작됩니다.</p>
+
+  <a class="song" data-fade href="karaoke/index.html?song=cocktail&amp;v=27">
+    <small>SPELL · I</small>
+    <b>칵테일 사랑</b>
+    <span>최형기 &amp; 강윤지</span>
+    <i>▶ 무대 열기</i>
+  </a>
+  <a class="song" data-fade href="karaoke/index.html?song=million&amp;v=27">
+    <small>SPELL · II</small>
+    <b>A Million Dreams</b>
+    <span>오연정 강사님 &amp; 이예나</span>
+    <i>▶ 무대 열기</i>
+  </a>
+  <a class="song" data-fade href="karaoke/index.html?song=balloon&amp;v=27">
+    <small>SPELL · III</small>
+    <b>풍선</b>
+    <span>동방신기 단체안무</span>
+    <i>▶ 무대 열기</i>
+  </a>
+
+  <footer>
+    가사 타이밍이 안 맞으면 → <a href="karaoke/sing.html">직접 찍기 (출연자용)</a>
+    <div class="foot-sign">HRA 20 · YEAR-END PARTY</div>
+  </footer>
+</main>
+<script>
+  // 반짝이는 먼지
+  const fx = document.getElementById('fx');
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement('span');
+    s.className = 'spark';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = 30 + Math.random() * 70 + '%';
+    s.style.animationDelay = (Math.random() * 6).toFixed(2) + 's';
+    s.style.animationDuration = (4 + Math.random() * 4).toFixed(2) + 's';
+    fx.appendChild(s);
+  }
+</script>
+<script>
+  // 링크 이동 시 부드럽게 페이드 아웃
+  function leaveTo(url) { document.body.classList.add('leaving'); setTimeout(() => { location.href = url; }, 330); }
+  document.querySelectorAll('a[data-fade]').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); leaveTo(a.href);
+  }));
+  window.addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
+</script>
+<script>
+  // 예전 화면이 캐시에 남아 있으면 새 버전으로 다시 불러오기
+  (function () {
+    var V = '27';
+    fetch('version.txt' + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (v) {
+      v = v.trim();
+      var u = new URL(location.href);
+      if (v && v !== V && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); }
+    }).catch(function () {});
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세이렌의 멜로디 · HRA 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { width: min(100vw, 100vh * 16 / 9); height: min(100vh, 100vw * 9 / 16); background: #000; }
+  #hint { position: fixed; left: 50%; bottom: 3vh; transform: translateX(-50%); color: #fff; background: rgba(0,0,0,.6);
+    padding: 10px 22px; border-radius: 8px; font: 18px "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; pointer-events: none; }
+  body { animation: pageIn .6s ease both; }
+  body.leaving { animation: pageOut .35s ease forwards; }
+  @keyframes pageIn { from { opacity: 0; } }
+  @keyframes pageOut { to { opacity: 0; } }
+  #back { position: fixed; right: 16px; top: 14px; color: #fff; background: rgba(0,0,0,.55); padding: 8px 16px; border-radius: 8px; text-decoration: none;
+    font: 17px "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; z-index: 5; }
+  #back { transition: opacity .3s; }
+  #back.off { opacity: 0; pointer-events: none; }
+  #err { color: #fff; font: 24px "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; text-align: center; line-height: 1.8; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<a id="back" data-fade href="../">← 노래 고르기 (Esc)</a>
+<div id="hint">스페이스바 또는 클릭으로 시작</div>
+<div id="err" hidden></div>
+<script src="engine.js?v=27"></script>
+<script src="songs.js?v=27"></script>
+<script src="player.js?v=27"></script>
+<script>if (new URLSearchParams(location.search).get('record') === '1') document.write('<script src="record.js?v=27"><\/script>');</script>
+<script>
+  // 링크 이동 시 부드럽게 페이드 아웃
+  function leaveTo(url) { document.body.classList.add('leaving'); setTimeout(() => { location.href = url; }, 330); }
+  document.querySelectorAll('a[data-fade]').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); leaveTo(a.href);
+  }));
+  window.addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
+</script>
+<script>
+  // 예전 화면이 캐시에 남아 있으면 새 버전으로 다시 불러오기
+  (function () {
+    var V = '27';
+    fetch('../version.txt' + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (v) {
+      v = v.trim();
+      var u = new URL(location.href);
+      if (v && v !== V && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u.toString()); }
+    }).catch(function () {});
+  })();
+</script>
+</body>
+</html>

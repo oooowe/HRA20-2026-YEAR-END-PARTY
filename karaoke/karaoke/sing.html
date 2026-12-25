@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>가사 타이밍 찍기 — 노래 고르기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14141c; color: #f3f3f7; font: 17px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); text-align: center; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p { color: #b0b0c4; margin: 0 0 22px; }
+  a.song { display: block; background: #ff9d4d; color: #222; text-decoration: none; border-radius: 18px; padding: 26px 16px; margin: 0 0 16px; -webkit-tap-highlight-color: transparent; }
+  a.song b { display: block; font-size: 28px; overflow-wrap: anywhere; }
+  a.song span { display: block; font-size: 17px; margin-top: 4px; }
+  a.song:active { filter: brightness(1.15); }
+  small { display: block; color: #9a9ab0; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="../" style="display:block;text-align:left;color:#a9a6c4;text-decoration:none;margin-bottom:10px">← 처음으로</a>
+  <h1>🎤 가사 타이밍 찍기</h1>
+  <p>내가 부르는 노래를 눌러 주세요.<br>노래를 들으면서 가사가 시작될 때마다 큰 버튼을 누르면 돼요.</p>
+  <a class="song" id="s-cocktail" href="sync.html?song=cocktail"><b>칵테일 사랑</b><span>최형기 &amp; 강윤지</span></a>
+  <a class="song" id="s-million" href="sync.html?song=million"><b>A Million Dreams</b><span>오연정 강사님 &amp; 이예나</span></a>
+  <a class="song" id="s-balloon" href="sync.html?song=balloon"><b>풍선</b><span>동방신기 단체안무</span></a>
+  <small>🎧 블루투스 이어폰은 소리가 늦게 들려요.<br>휴대폰 스피커나 유선 이어폰으로 해 주세요.</small>
+</main>
+</body>
+</html>
