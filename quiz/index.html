@@ -129,7 +129,7 @@
 
 <script src="lib/supabase.js"></script>
 <script src="sample.js?v=6"></script>
-<script src="qz-common.js?v=15"></script>
+<script src="qz-common.js?v=16"></script>
 <script>
 const { $, esc, icon, hatSVG, LINES, pick, rid } = QZ;
 document.getElementById("candles").innerHTML = Array.from({ length: 8 }, (_, i) =>
@@ -259,16 +259,17 @@ function sentScreen() {
 }
 function revealScreen() {
   const q = S.q, sc = S.sc && S.sc[me.pid], c = S.rv.c;
-  const st = sc ? sc[2] : -1, gain = sc ? sc[3] : 0, streak = sc ? sc[4] : 0;
+  const st = sc ? sc[2] : -1, gain = sc ? sc[3] : 0, speedRank = sc ? sc[4] : 0, won = sc ? sc[5] : 0;
   const survey = q.pts === 0;
   const cls = survey ? "none" : st === 1 ? "ok" : st === 0 ? "no" : "none";
   if (navigator.vibrate) navigator.vibrate(st === 1 ? [60, 40, 60] : 200);
+  const speedTag = speedRank === 1 ? "⚡ 가장 빨리 맞혔어요! (1등 보너스)" : speedRank === 2 ? "⚡ 2등으로 빨리 맞혔어요!" : speedRank === 3 ? "⚡ 3등으로 빨리 맞혔어요!" : "";
   const card = `<div class="result ${cls}">
     <div class="big">${survey ? "📜" : st === 1 ? "✨" : st === 0 ? "💥" : "⌛"}</div>
     <h2>${survey ? "답해줘서 고마워요!" : st === 1 ? "정답!" : st === 0 ? "땡!" : "시간 초과"}</h2>
-    ${survey ? "" : st === 1 ? `<div class="gain">+${gain.toLocaleString()}</div>${streak >= 2 ? `<div class="pill">🔥 ${streak}연속 정답</div>` : ""}` : `<p>정답은 <b>“${esc(q.ch[c])}”</b></p>`}
+    ${survey ? "" : st === 1 ? `<div class="gain">+${gain.toLocaleString()}</div>${speedTag ? `<div class="pill">${speedTag}</div>` : ""}` : `<p>정답은 <b>“${esc(q.ch[c])}”</b></p>`}
     <p class="muted">${esc(pick(st === 1 ? LINES.right : LINES.wrong))}</p>
-    ${sc ? `<div class="pill">현재 ${sc[1]}위 · ${sc[0].toLocaleString()}점</div>` : ""}</div>`;
+    ${sc ? (won ? `<div class="pill">이미 1등을 해서 등수 집계에서 제외돼요 · ${sc[0].toLocaleString()}점</div>` : `<div class="pill">현재 ${sc[1]}위 · ${sc[0].toLocaleString()}점</div>`) : ""}</div>`;
   if (!isDesk()) return card;
   return `<div class="qscreen"><div class="qleft"><div class="say"><div>${hatSVG()}</div><div class="bubble">${esc(q.text)}</div></div>
       <div class="grid">${q.ch.map((t, i) => `<div class="ans c${i} ${i === c ? "right" : "dim"} ${myAns && myAns.qi === S.qi && myAns.c === i ? "picked" : ""}">${icon(i)}<span>${esc(t)}</span>${i === c ? '<span class="k">✔</span>' : ""}</div>`).join("")}</div></div>
@@ -278,17 +279,17 @@ function topList() {
   return `<div class="toplist">${(S.top || []).map((t, i) => `<div class="${t[0] === me.name ? "mine" : ""}"><b>${i + 1}</b><span>${esc(t[0])}</span><span>${t[1].toLocaleString()}</span></div>`).join("")}</div>`;
 }
 function boardScreen() {
-  const sc = S.sc && S.sc[me.pid];
-  const mine = `<div class="center"><p class="muted">나의 순위</p><div class="rankbig">${sc ? sc[1] : "-"}<span style="font-size:.4em">위</span></div>
-    <div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div><p class="muted">${esc(pick(LINES.board))}</p></div>`;
+  const sc = S.sc && S.sc[me.pid], won = sc ? sc[5] : 0;
+  const mine = `<div class="center"><p class="muted">나의 순위</p><div class="rankbig">${won ? "🏆" : sc ? sc[1] : "-"}${won ? "" : '<span style="font-size:.4em">위</span>'}</div>
+    <div class="pill">${won ? "1등을 해서 등수 제외 · " : ""}${sc ? sc[0].toLocaleString() : 0}점</div><p class="muted">${esc(pick(LINES.board))}</p></div>`;
   return isDesk() ? `<div class="board-d">${mine}<div><h2 class="title-deco" style="margin-bottom:14px">TOP 5</h2>${topList()}</div></div>` : mine;
 }
 function endScreen() {
-  const sc = S.sc && S.sc[me.pid], r = sc ? sc[1] : 0;
-  const medal = r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : "🎓";
+  const sc = S.sc && S.sc[me.pid], r = sc ? sc[1] : 0, won = sc ? sc[5] : 0;
+  const medal = won ? "🏆" : r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : "🎓";
   return `<div class="center talking"><div class="big" style="font-size:80px">${medal}</div>
-    <h1 class="title-deco" style="font-size:28px">${r && r <= 3 ? "최고의 마법사!" : "시험 종료!"}</h1>
-    <div class="rankbig">${r || "-"}<span style="font-size:.4em">위</span></div><div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div>
+    <h1 class="title-deco" style="font-size:28px">${won ? "이미 1등을 하셨어요!" : r && r <= 3 ? "최고의 마법사!" : "시험 종료!"}</h1>
+    <div class="rankbig">${won ? "-" : r || "-"}<span style="font-size:.4em">위</span></div><div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div>
     ${topList()}<p class="muted">함께해서 즐거웠어요! Mischief Managed!</p></div>`;
 }
 

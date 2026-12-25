@@ -42,7 +42,9 @@ const TOTAL = SEQ.length;
 const SPECIAL = {
   "waiting-A": { page: "waiting-A.html?v=6" }, "waiting-B": { page: "waiting-B.html?v=6" },
   3: { page: "glow.html?n=03&v=6" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6" }, 31: { page: "glow.html?n=31&v=6" },
-  7: { set: 0 }, "8-quiz": { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
+  // 퀴즈는 세트 제목에서 name을 먼저 찾고, 없으면 set 번호로 엽니다.
+  7: { set: 0 }, "8-quiz": { set: 1, name: "이사장" }, 10: { set: 2, name: "김수종" }, 13: { set: 3, name: "신현덕" },
+  16: { set: 4, name: "강대현" }, 19: { set: 5, name: "임재윤" }, 22: { set: 6, name: "최영선" },
 };
 
 const $ = (id) => document.getElementById(id), stage = $("stage"), els = {};
@@ -80,10 +82,11 @@ const zoom = () => Math.min(1, innerWidth / 1800);
 function fit() { const z = zoom(); if (quiz) quiz.style.cssText = `width:${100 / z}%;height:${100 / z}%;right:auto;bottom:auto;transform:scale(${z});transform-origin:0 0`; }
 addEventListener("resize", fit);
 // 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
-function openQuiz(set) {
-  if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set); else quiz.src = "../quiz/host.html?set=" + set; return; }
+function openQuiz({ set, name = "" }) {
+  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}`;
+  if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set, name); else quiz.src = url; return; }
   quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
-  quiz.src = "../quiz/host.html?set=" + set;
+  quiz.src = url;
 }
 
 function go(n) {
@@ -95,7 +98,7 @@ function go(n) {
   let on = [];
   clearTimeout(go.rest);
   if (quiz) { if (s.set != null) quiz.classList.remove("rest"); else go.rest = setTimeout(() => quiz.classList.add("rest"), 900); }
-  if (s.set != null) { openQuiz(s.set); on = [quiz]; }
+  if (s.set != null) { openQuiz(s); on = [quiz]; }
   else if (s.video) { const v = video(n); v.pause(); v.currentTime = 0; v.dataset.wait = 1; on = [v]; } // 검은 화면에서 기다리다가 키를 누르면 시작
   else on = [img(n)];
   if (s.page) {
@@ -112,7 +115,7 @@ function go(n) {
   if (s.set != null) quiz.contentWindow.focus(); else window.focus();
   // 다음 화면 미리 받아 두기
   for (const k of [n + 1, n + 2, n - 1]) if (k >= 1 && k <= TOTAL) spec(k).video ? video(k) : img(k)?.decode().catch(() => {});
-  if (!quiz && spec(n + 1).set != null) openQuiz(spec(n + 1).set);
+  if (!quiz && spec(n + 1).set != null) openQuiz(spec(n + 1));
   moved(-1);
 }
 

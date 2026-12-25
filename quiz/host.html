@@ -113,6 +113,9 @@
   /* --- 순위 --- */
   .board { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; height: 100%; align-items: center; }
   .board h2 { font-size: 40px; margin-bottom: 18px; }
+  .winbanner { background: linear-gradient(90deg, #ffd877, #e3b552); color: #2b1d0c; border-radius: 14px; padding: 16px 22px; font-size: 24px; font-weight: 700;
+    margin-bottom: 18px; box-shadow: 0 0 30px rgba(228,204,150,.6); animation: pop .5s cubic-bezier(.2,1.6,.5,1); }
+  .winbanner small { font-size: 15px; font-weight: 600; opacity: .85; }
   .rank { display: grid; gap: 12px; }
   .row { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 16px; align-items: center; padding: 14px 22px; border-radius: 12px;
     background: linear-gradient(90deg, rgba(14,26,52,.75), rgba(14,26,52,.45)); border: 1px solid rgba(255,216,119,.5); font-size: 28px; font-weight: 700;
@@ -168,19 +171,20 @@
 <script src="lib/supabase.js"></script>
 <script src="lib/qrcode.min.js"></script>
 <script src="sample.js?v=6"></script>
-<script src="qz-common.js?v=15"></script>
+<script src="qz-common.js?v=16"></script>
 <script>
 const { $, esc, icon, hatSVG, LINES, pick, beep, chime, qTime } = QZ;
 const SAVE = "qz-host-game";
 let book, quiz, G, net, sound = true, warn = "";
 let lastImgSent = {};
-const PTS = 100; // 정답 하나 = 100점 (2배 문제 200점). 빠르기는 점수와 상관없음
+const PTS = 100; // 정답 기본 100점 (2배 문제 200점)
+const SPEED_BONUS = [50, 30, 10]; // 가장 빨리 맞힌 1·2·3등 보너스(이 문제 2배면 함께 ×2)
 
 // 촛불
 $("#candles").innerHTML = Array.from({ length: 14 }, (_, i) =>
   `<i style="left:${5 + i * 6.7 + Math.random() * 3}%;top:${4 + Math.random() * 16}%;animation-delay:${-Math.random() * 6}s"></i>`).join("");
 
-const newGame = () => ({ pin: String(1000 + Math.floor(Math.random() * 9000)), phase: "lobby", set: 0, setv: 2, round: 1, qi: -1, players: {}, ans: {}, ban: [], startAt: 0, introEnd: 0, scored: false });
+const newGame = () => ({ pin: String(1000 + Math.floor(Math.random() * 9000)), phase: "lobby", set: 0, setv: 2, round: 1, qi: -1, players: {}, ans: {}, ban: [], startAt: 0, introEnd: 0, scored: false, setDone: false, lastWinnerId: null });
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) {} };
 const Q = () => quiz.questions[G.qi];
 const isLast = () => G.qi >= quiz.questions.length - 1;
@@ -194,7 +198,7 @@ function onMsg(m) {
   if (m.t === "join") {
     const name = String(m.name || "").trim().slice(0, 14) || "이름 없는 마법사";
     if (!p) {
-      G.players[m.pid] = { name, score: 0, rank: 0, prevRank: 0, last: null, joined: Date.now() };
+      G.players[m.pid] = { name, score: 0, setScore: 0, won: false, rank: 0, prevRank: 0, last: null, joined: Date.now() };
       if (sound) beep(880, .08, "triangle", .08);
     } else p.name = name;
     save(); render(true); broadcast();
@@ -227,9 +231,9 @@ function stateMsg() {
   if (q && ["intro", "question", "reveal"].includes(G.phase)) m.q = { text: q.text, ch: q.choices, time: qTime(q), pts: q.points ?? 1, img: !!q.thumb };
   if (G.phase === "question") { m.left = Math.max(0, G.startAt + qTime(q) * 1000 - Date.now()); m.ans = Object.keys(G.ans); }
   if (G.phase === "reveal") m.rv = { c: q.answer, cnt: counts() };
-  { // 점수는 항상 보냄 (세트 넘어가도 휴대폰에 총점 표시)
+  { // 점수는 항상 보냄 (세트가 바뀌면 0점부터 다시 시작)
     m.sc = {};
-    for (const [id, p] of Object.entries(G.players)) m.sc[id] = [p.score, p.rank, p.last ? (p.last.ok ? 1 : p.last.ans ? 0 : -1) : -2, p.last ? p.last.gain : 0, 0];
+    for (const [id, p] of Object.entries(G.players)) m.sc[id] = [p.score, p.rank, p.last ? (p.last.ok ? 1 : p.last.ans ? 0 : -1) : -2, p.last ? p.last.gain : 0, p.last ? p.last.speedRank || 0 : 0, isOut(p) ? 1 : 0];
   }
   if (G.phase === "board" || G.phase === "end") { m.top = sorted().slice(0, 5).map((p) => [p.name, p.score]); m.last = isLast(); }
   return m;
@@ -241,7 +245,29 @@ setInterval(broadcast, 2000);
 
 // ---------- 진행 ----------
 function counts() { const c = Q().choices.map(() => 0); for (const a of Object.values(G.ans)) c[a.c]++; return c; }
-function sorted() { return Object.values(G.players).sort((a, b) => b.score - a.score || a.joined - b.joined); }
+// 이미 1등을 한 번 했던 사람은 그 다음부터 등수 계산에서 자동 제외 (계속 참여는 가능)
+// (이번 세트에서 막 1등이 된 사람은 이 세트가 끝날 때까지 순위와 시상대에 그대로 남음)
+// 끝난 세트로 돌아가 보면, 그 뒤에 1등이 된 사람은 그때 순위에 그대로 보임
+const isOut = (p) => { if (!p.won || p.wonSet === G.set) return false;
+  const w = G.setDone && G.players[G.lastWinnerId]; return !(w && p.wonNo > w.wonNo); };
+function eligible() { return Object.values(G.players).filter((p) => !isOut(p)); }
+function sorted() { return eligible().sort((a, b) => b.score - a.score || a.joined - b.joined); }
+function recomputeRanks() {
+  let rank = 0, prev = null;
+  sorted().forEach((p, i) => { if (p.score !== prev) rank = i + 1; prev = p.score; p.rank = rank; });
+  for (const p of Object.values(G.players)) if (isOut(p)) p.rank = 0;
+}
+// 이번 세트(교수님) 1등 뽑기: 세트 안에서 번 점수(setScore)가 가장 높은, 아직 안 뽑힌 사람
+function finalizeSet() {
+  if (G.setDone) return;
+  const cand = eligible().filter((p) => (p.setScore || 0) > 0).sort((a, b) => (b.setScore || 0) - (a.setScore || 0) || a.joined - b.joined);
+  G.setDone = true;
+  if (!cand.length) { G.lastWinnerId = null; return; }
+  const winner = cand[0];
+  winner.won = true; winner.wonSet = G.set; winner.wonNo = G.wonNo = (G.wonNo || 0) + 1; winner.wonTitle = quiz.title || `세트 ${G.set}`;
+  G.lastWinnerId = Object.keys(G.players).find((id) => G.players[id] === winner) || null;
+  recomputeRanks();
+}
 
 function startQuestion(i) {
   G.qi = i; G.ans = {}; G.phase = "intro"; G.scored = false; G.introEnd = Date.now() + QZ.READ_S * 1000;
@@ -256,15 +282,21 @@ function reveal() {
   if (G.phase !== "question") return;
   const q = Q(), mult = q.points ?? 1;
   const before = sorted(); before.forEach((p, i) => (p.prevRank = p.rank || i + 1));
+  // 답을 보낸 순서(G.ans는 받은 순서 그대로 쌓임) 중 정답만 추려서 1·2·3등 보너스
+  const correctOrder = Object.keys(G.ans).filter((id) => G.ans[id].c === q.answer);
   for (const [id, p] of Object.entries(G.players)) {
     const a = G.ans[id];
     const ok = !!a && (mult === 0 || a.c === q.answer);
-    const gain = mult > 0 && ok ? PTS * mult : 0; // 맞히면 점수, 틀리면 0 (빠르기 무관)
+    let gain = 0, speedRank = 0;
+    if (mult > 0 && ok) {
+      speedRank = correctOrder.indexOf(id) + 1; // 1등으로 맞혔으면 1
+      gain = (PTS + (SPEED_BONUS[speedRank - 1] || 0)) * mult;
+    }
     p.score += gain;
-    p.last = { ok, ans: !!a, gain, c: a ? a.c : -1 };
+    p.setScore = (p.setScore || 0) + gain;
+    p.last = { ok, ans: !!a, gain, c: a ? a.c : -1, speedRank };
   }
-  let rank = 0, prev = null;
-  sorted().forEach((p, i) => { if (p.score !== prev) rank = i + 1; prev = p.score; p.rank = rank; });
+  recomputeRanks();
   G.phase = "reveal"; G.scored = true;
   save(); render(); broadcast();
   if (sound) chime(true);
@@ -274,17 +306,18 @@ function main() {
   if (G.phase === "lobby") { if (!quiz.questions.length) return alert("문제가 없어요. 문제 편집에서 먼저 만들어 주세요."); startQuestion(0); }
   else if (G.phase === "intro") beginAnswering();
   else if (G.phase === "question") reveal();
-  else if (G.phase === "reveal") { G.phase = "board"; save(); render(); broadcast(); }
+  else if (G.phase === "reveal") { G.phase = "board"; if (isLast()) finalizeSet(); save(); render(); broadcast(); }
   else if (G.phase === "board") { if (isLast()) { G.phase = "end"; save(); render(); broadcast(); confetti(); } else startQuestion(G.qi + 1); }
 }
-// 세트 바꾸기: PIN·참가자는 그대로, 점수는 세트마다 0점부터.
+// 세트 바꾸기: PIN·참가자는 그대로, 점수는 세트마다 0부터 새로 시작.
 // 지난 세트 결과는 G.hist에 남겨 두어 실수로 넘어가도 돌아오면 그대로 이어짐
 async function enterSet(n, restart) {
   book = await QZ.loadBook(); // 문제 편집에서 고친 내용 반영
   if (n === G.set && !restart) { quiz = book.sets[n]; if (G.phase === "lobby") render(); return setUrl(); }
+  if (!restart && isLast() && ["reveal", "board", "end"].includes(G.phase)) finalizeSet(); // 마지막 문제까지 끝났으면 1등 확정
   G.hist = G.hist || {};
-  if (restart) delete G.hist[n];
-  else G.hist[G.set] = { phase: G.phase, qi: G.qi, sc: Object.fromEntries(Object.entries(G.players).map(([id, p]) => [id, [p.score, p.rank]])) };
+  if (restart) { delete G.hist[n]; for (const p of Object.values(G.players)) if (p.wonSet === n) { p.won = false; delete p.wonSet; delete p.wonTitle; } }
+  else G.hist[G.set] = { phase: G.phase, qi: G.qi, done: G.setDone, win: G.lastWinnerId, sc: Object.fromEntries(Object.entries(G.players).map(([id, p]) => [id, p.score])) };
   G.set = n; quiz = book.sets[n];
   G.round = (G.round || 1) + 1; G.phase = "lobby"; G.qi = -1; G.ans = {}; G.scored = false; lastImgSent = {};
   const h = G.hist[n];
@@ -293,24 +326,25 @@ async function enterSet(n, restart) {
     else if (h.phase === "board" || h.phase === "reveal") { G.phase = "board"; G.qi = h.qi; }
     else if (h.qi > 0) { G.phase = "board"; G.qi = h.qi - 1; } // 풀던 문제는 순위 화면에서 다시 시작
   }
-  for (const [id, p] of Object.entries(G.players)) {
-    const v = (h && h.sc[id]) || [0, 0];
-    Object.assign(p, { score: v[0], rank: v[1], prevRank: 0, last: null });
-  }
+  G.setDone = !!(h && h.done); G.lastWinnerId = (h && h.win) || null;
+  for (const [id, p] of Object.entries(G.players)) { const v = (h && h.sc[id]) || 0; Object.assign(p, { score: v, setScore: v, rank: 0, prevRank: 0, last: null }); }
+  if (h) recomputeRanks();
   setUrl(); save(); render(); broadcast();
 }
-function switchSet(n) {
+// 위쪽 세트 버튼으로 직접 바꿀 때
+async function switchSet(n) {
   const busy = G.phase !== "lobby" && G.phase !== "end", same = n === G.set;
   if (same && G.phase === "lobby") return;
-  if ((same || busy) && !confirm(same ? `세트 ${n}을(를) 처음부터 다시 할까요?\n(이 세트 점수만 0점이 돼요)` : `세트 ${G.set} 진행 중이에요. 세트 ${n}(으)로 바꿀까요?\n(돌아오면 이어서 할 수 있어요)`)) return;
+  if (!confirm(same ? `세트 ${n}을(를) 처음부터 다시 할까요?\n(이 세트 점수와 1등 기록만 지워져요)` : busy ? `세트 ${G.set} 진행 중이에요. 세트 ${n}(으)로 바꿀까요?\n(돌아오면 이어서 할 수 있어요)` : `세트 ${n}(으)로 바꿀까요?\n(점수는 세트마다 0점부터 시작해요)`)) return;
   return enterSet(n, same);
 }
-// 세트별 주소: host.html?set=3
-const wantSet = () => { const v = QZ.params.get("set"); return /^\d+$/.test(v || "") && +v < QZ.SETS ? +v : null; };
-function setUrl() { const u = new URL(location.href); u.searchParams.set("set", G.set); history.replaceState(null, "", u); }
+// 세트별 주소: host.html?set=3. name을 함께 주면 제목에 그 이름이 있는 세트를 먼저 찾음 (문제 파일 순서가 달라도 맞게 열림)
+function findSet(n, name) { const i = name ? book.sets.findIndex((s) => s.title.includes(name)) : -1; return i >= 0 ? i : n; }
+const wantSet = () => { const v = QZ.params.get("set"); return /^\d+$/.test(v || "") && +v < QZ.SETS ? findSet(+v, QZ.params.get("name")) : null; };
+function setUrl() { const u = new URL(location.href); u.searchParams.set("set", G.set); u.searchParams.delete("name"); history.replaceState(null, "", u); }
 // 발표 화면(show/)에서 부르는 함수. 시작 준비가 끝난 뒤 차례대로 실행
 let markReady, queue = new Promise((ok) => (markReady = ok));
-window.goSet = (n) => (queue = queue.then(() => enterSet(n)));
+window.goSet = (n, name) => (queue = queue.then(async () => { book = await QZ.loadBook(); return enterSet(findSet(n, name)); }));
 function renderSetbar() {
   $("#setbar").innerHTML = Array.from({ length: QZ.SETS }, (_, i) =>
     `<button type="button" data-set="${i}" class="${i === G.set ? "on" : ""}" title="${esc(book.sets[i].title)} · ${book.sets[i].questions.length}문제">세트 ${i}</button>`).join("");
@@ -346,7 +380,7 @@ function render(soft) {
   const label = { lobby: "시험 시작", intro: "보기 바로 공개", question: "바로 정답 공개", reveal: "순위 보기", board: isLast() ? "최종 결과" : "다음 문제", end: "새 게임" }[G.phase];
   main.classList.toggle("hidden", G.phase === "end");
   main.innerHTML = `${label}<span class="kbd">Space</span>`;
-  $("#hint").textContent = (G.phase === "lobby" && warn) || { lobby: "QR 또는 주소로 접속해 PIN을 넣으면 입학해요. 세트를 바꿔도 PIN은 그대로이고 점수는 세트마다 0점부터예요. 이름을 누르면 내보낼 수 있어요.", intro: "문제를 읽는 시간 (10초) — 끝나면 보기가 나오고 15초 동안 고릅니다.", question: "모두 답하거나 시간이 끝나면 정답이 자동으로 공개됩니다.", reveal: "", board: "", end: "" }[G.phase];
+  $("#hint").textContent = (G.phase === "lobby" && warn) || { lobby: "QR 또는 주소로 접속해 PIN을 넣으면 입학해요. 위에서 세트를 바꾸면 참가자는 그대로지만 점수는 0점부터 새로 시작해요. 이름을 누르면 내보낼 수 있어요.", intro: "문제를 읽는 시간 (10초) — 끝나면 보기가 나오고 15초 동안 고릅니다.", question: "모두 답하거나 시간이 끝나면 정답이 자동으로 공개됩니다.", reveal: "", board: "", end: "" }[G.phase];
 
   if (G.phase === "lobby") {
     if (soft && $("#roster")) { $("#roster").innerHTML = rosterHTML(); return; }
@@ -387,8 +421,10 @@ function render(soft) {
     if (rv) { talk(2200); requestAnimationFrame(() => setTimeout(() => v.querySelectorAll(".bar").forEach((b) => (b.style.width = b.dataset.w + "%")), 60)); }
   } else if (G.phase === "board") {
     const top = sorted().slice(0, 5);
+    const winner = isLast() && G.lastWinnerId && G.players[G.lastWinnerId];
+    const banner = winner ? `<div class="winbanner">🏆 이번 세트의 1등은 <b>${esc(winner.name)}</b>님! 축하해요~<br><small>(다음 세트부터는 등수에서 제외돼요)</small></div>` : "";
     v.innerHTML = `<div class="board">
-      <div><h2 class="title-deco">${isLast() ? "최종 순위 발표 직전!" : "현재 순위"}</h2><div class="rank">${top.map((p, i) => {
+      <div>${banner}<h2 class="title-deco">${isLast() ? "최종 순위 발표 직전!" : "현재 순위"}</h2><div class="rank">${top.map((p, i) => {
         const mv = p.prevRank && p.prevRank > p.rank ? `▲${p.prevRank - p.rank}` : "";
         return `<div class="row" style="animation-delay:${(top.length - i) * .12}s">
           <span class="no">${p.rank}</span><span class="nm">${esc(p.name)}</span><span class="pt">${p.score.toLocaleString()}</span><span class="mv">${mv}</span></div>`; }).join("") || '<p class="muted">아직 참가자가 없어요.</p>'}</div></div>
@@ -461,6 +497,9 @@ $("#view").addEventListener("click", (e) => {
   book = await QZ.loadBook();
   try { G = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
   if (!G || !G.pin) G = newGame();
+  if (G.setDone === undefined) G.setDone = false;
+  if (G.lastWinnerId === undefined) G.lastWinnerId = null;
+  for (const p of Object.values(G.players || {})) { if (p.setScore === undefined) p.setScore = 0; if (p.won === undefined) p.won = false; }
   if (G.setv !== 2) { G.set = (+G.set || 0) + 1; G.setv = 2; } // 세트 0 추가 전 저장본: 같은 세트를 가리키게 번호 +1
   G.set = Math.min(Math.max(+G.set || 0, 0), QZ.SETS - 1); G.round = G.round || 1;
   quiz = book.sets[G.set];
