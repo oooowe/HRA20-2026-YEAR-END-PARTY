@@ -120,6 +120,7 @@ window.QZ = (() => {
   // ---------- 운영단 잠금 (진행 화면 · 문제 편집) ----------
   // 비밀번호 원문 대신 SHA-256 값만 저장. 정적 사이트라 "가벼운 잠금"이에요 (참가자가 실수로 들어오는 것 방지용).
   const STAFF_HASH = "158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab";
+  // 발표 화면(show/)의 전용 링크도 이 기록을 남김. 이름을 바꾸면 show/index.html 의 staff() 도 함께 바꿀 것
   const STAFF_KEY = "qz-staff-ok2", STAFF_HOURS = 12; // 비밀번호를 바꾸면 이 이름도 바꿔서 예전 통과 기록을 무효로
   async function sha256(s) {
     const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));

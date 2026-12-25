@@ -109,6 +109,7 @@ function fit() { const z = zoom(); if (quiz) quiz.style.cssText = `width:${100 /
 addEventListener("resize", fit);
 // 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
 function openQuiz({ set, name = "" }) {
+  staff();
   const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=19`;
   if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set, name); else quiz.src = url; return; }
   quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
@@ -219,12 +220,14 @@ const QUIZ_VER = "1225"; // quiz.bin 을 바꾸면 이 값도 바꿀 것 (한 �
 const kv = (mode, f) => new Promise((ok, no) => { const r = indexedDB.open("hra-magic-quiz", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onerror = () => no(r.error);
   r.onsuccess = () => { const t = r.result.transaction("kv", mode), q = f(t.objectStore("kv")); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => no(t.error); }; });
+// 전용 링크로 문제를 푼 브라우저는 운영단으로 보고 퀴즈 비밀번호를 건너뜀 (12시간마다 다시 묻지 않게 퀴즈를 열 때마다 갱신)
+function staff() { if (localStorage.getItem("quiz-ver")) localStorage.setItem("qz-staff-ok2", Date.now()); }
 async function loadQuiz(key, say) {
   const old = await kv("readonly", (s) => s.get("quiz"));
-  if (old && localStorage.getItem("quiz-ver") === QUIZ_VER) return "준비됨";
+  if (old && localStorage.getItem("quiz-ver") === QUIZ_VER) { staff(); return "준비됨"; }
   const book = JSON.parse(new TextDecoder().decode(await openLocked("quiz.bin", key, say)));
   if (old) await kv("readwrite", (s) => s.put(old, "quiz-backup")); // 전에 있던 문제는 따로 보관
-  await kv("readwrite", (s) => s.put(book, "quiz")); localStorage.setItem("quiz-ver", QUIZ_VER);
+  await kv("readwrite", (s) => s.put(book, "quiz")); localStorage.setItem("quiz-ver", QUIZ_VER); staff();
   if (quiz) quiz.contentWindow.location.reload();
   return "준비됨";
 }
