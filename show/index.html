@@ -33,19 +33,19 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
 // "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면,
-// "26-song" "27-song" "29-song" 노래 제목 다음의 가사 무대 (노래방에서 그 곡만 엶)
+// "28-song" "29-song" "30-song" 노래 제목 다음의 가사 무대 (노래방에서 그 곡만 엶)
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
-// 마무리 영상이 오면 show/ 폴더에 넣고 아래에 30: { video: "closing.mp4" } 를 추가하세요.
-const SEQ = Array.from({ length: 32 }, (_, i) => String(i + 1));
-for (const n of ["26", "27", "29"]) SEQ.splice(SEQ.indexOf(n) + 1, 0, n + "-song");
+// 마무리 영상이 오면 show/ 폴더에 넣고 아래에 31: { video: "closing.mp4" } 를 추가하세요.
+const SEQ = Array.from({ length: 33 }, (_, i) => String(i + 1));
+for (const n of ["28", "29", "30"]) SEQ.splice(SEQ.indexOf(n) + 1, 0, n + "-song");
 SEQ.splice(SEQ.indexOf("24") + 1, 0, "waiting-B");
 SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
 SEQ.unshift("waiting-A");
 const TOTAL = SEQ.length;
 const SPECIAL = {
-  "26-song": { song: "cocktail" }, "27-song": { song: "million" }, "29-song": { song: "balloon" },
+  "28-song": { song: "cocktail" }, "29-song": { song: "million" }, "30-song": { song: "balloon" },
   "waiting-A": { page: "waiting-A.html?v=6" }, "waiting-B": { page: "waiting-B.html?v=6" },
-  3: { page: "glow.html?n=03&v=6" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6" }, 31: { page: "glow.html?n=31&v=6" },
+  3: { page: "glow.html?n=03&v=7" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6" }, 32: { page: "glow.html?n=32&v=7" },
   // 퀴즈는 세트 제목에서 name을 먼저 찾고, 없으면 set 번호로 엽니다.
   7: { set: 0 }, "8-quiz": { set: 1, name: "이사장" }, 10: { set: 2, name: "김수종" }, 13: { set: 3, name: "신현덕" },
   16: { set: 4, name: "강대현" }, 19: { set: 5, name: "임재윤" }, 22: { set: 6, name: "최영선" },
@@ -59,7 +59,7 @@ const add = (tag, props) => { const e = Object.assign(document.createElement(tag
 
 function img(n) {
   if (n < 1 || n > TOTAL || spec(n).video || spec(n).song || spec(n).set != null) return null;
-  return els[n] || (els[n] = add("img", { alt: "", src: `slides/${SEQ[n - 1].padStart(2, "0")}.jpg` }));
+  return els[n] || (els[n] = add("img", { alt: "", src: `slides/${SEQ[n - 1].padStart(2, "0")}.jpg?v=2` }));
 }
 function video(n) {
   return els[n] || (els[n] = add("video", { src: spec(n).video, preload: "auto", playsInline: true,

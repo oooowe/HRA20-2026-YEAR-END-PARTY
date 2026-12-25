@@ -84,9 +84,9 @@ void main(){
 const $=id=>document.getElementById(id), W=1920, H=1080, rnd=(a,b)=>a+Math.random()*(b-a);
 // 주소의 ?n= 으로 슬라이드를 고름. lightY: 불빛이 있는 높이(이 아래 얼굴과 옷은 건드리지 않음)
 const PAGES={'03':{lightY:125,skip:[970,135,38,50],spots:[[212,40],[395,35],[640,155],[905,135],[1012,140],[830,160],[1560,40],[1690,35],[1420,110]]},
- '31':{lightY:300,skip:[972,150,120,130],spots:[[225,190],[580,215],[745,120],[1160,120],[1430,205],[1548,205],[1735,190],[330,60],[1330,70],[108,480],[172,610]]}};
+ '32':{lightY:300,skip:[972,150,120,130],spots:[[225,190],[580,215],[745,120],[1160,120],[1430,205],[1548,205],[1735,190],[330,60],[1330,70],[108,480],[172,610]]}};
 const N=new URLSearchParams(location.search).get('n')||'03', PG=PAGES[N]||PAGES['03'];
-$('bg').src=`slides/${N}.jpg`;
+$('bg').src=`slides/${N}.jpg?v=2`;
 
 const stage=$('stage'), gl=$('gl').getContext('webgl2',{alpha:false,powerPreference:'high-performance'});
 const fx=$('fx'), g=fx.getContext('2d');
