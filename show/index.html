@@ -19,6 +19,10 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 .nav svg{display:block;margin:auto;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #next{right:10px}#prev{left:10px}
 #full{right:18px;bottom:18px;padding:10px 16px;border-radius:4px;font:15px/1.2 sans-serif}
+#bgm{position:fixed;z-index:9;left:18px;bottom:18px;display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px solid #d9b45f;border-radius:4px;background:#140c06e6;color:#f6dc94;font:15px/1.3 sans-serif;opacity:0;pointer-events:none;transition:opacity .25s}
+#bgm label{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#bgm input[type=range]{width:120px;accent-color:#e2b659}
+#bgm span{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .show{opacity:.92!important;pointer-events:auto!important}
 .stay{opacity:.92!important} /* 퀴즈가 끝나면 다음 화살표를 계속 보여 줌 */
 .idle{cursor:none}
@@ -29,11 +33,14 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button class="nav" id="prev" type="button" aria-label="이전 화면"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
 <button class="nav" id="next" type="button" aria-label="다음 화면"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 <button id="full" type="button">전체 화면</button>
+<div id="bgm"><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
+<script src="bgm.js?v=1"></script>
 <script>
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
 // "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면,
 // "28-song" "29-song" "30-song" 노래 제목 다음의 가사 무대 (노래방에서 그 곡만 엶)
+// bgm: true 인 화면에서만 배경 노래가 나옵니다 (노래 파일은 화면 왼쪽 아래 "노래 넣기"로 넣음).
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
 // 마무리 영상이 오면 show/ 폴더에 넣고 아래에 31: { video: "closing.mp4" } 를 추가하세요.
 const SEQ = Array.from({ length: 33 }, (_, i) => String(i + 1));
@@ -44,8 +51,8 @@ SEQ.unshift("waiting-A");
 const TOTAL = SEQ.length;
 const SPECIAL = {
   "28-song": { song: "cocktail" }, "29-song": { song: "million" }, "30-song": { song: "balloon" },
-  "waiting-A": { page: "waiting-A.html?v=6" }, "waiting-B": { page: "waiting-B.html?v=6" },
-  3: { page: "glow.html?n=03&v=7" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6" }, 32: { page: "glow.html?n=32&v=7" },
+  "waiting-A": { page: "waiting-A.html?v=6", bgm: true }, "waiting-B": { page: "waiting-B.html?v=6", bgm: true },
+  3: { page: "glow.html?n=03&v=7" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6", bgm: true }, 32: { page: "glow.html?n=32&v=7" },
   // 퀴즈는 세트 제목에서 name을 먼저 찾고, 없으면 set 번호로 엽니다.
   7: { set: 0 }, "8-quiz": { set: 1, name: "이사장" }, 10: { set: 2, name: "김수종" }, 13: { set: 3, name: "신현덕" },
   16: { set: 4, name: "강대현" }, 19: { set: 5, name: "임재윤" }, 22: { set: 6, name: "최영선" },
@@ -72,6 +79,7 @@ function hook(f) {
     const x = (e) => e.clientX * (f === quiz ? zoom() : 1);
     w.addEventListener("pointermove", (e) => moved(x(e)));
     w.addEventListener("pointerdown", (e) => moved(x(e)));
+    w.addEventListener("click", () => BGM.sync());
     const grab = (e) => { e.stopImmediatePropagation(); e.preventDefault(); full(); };
     w.addEventListener("keydown", (e) => { if (e.code === "KeyF" && !e.target.closest?.("input,textarea")) grab(e); else if (f !== quiz) keys(e); }, true);
     w.addEventListener("click", (e) => { if (e.target.closest?.("#btnFull,#full")) grab(e); }, true);
@@ -105,6 +113,7 @@ function go(n) {
   const old = cur, s = spec(n); cur = n;
   history.replaceState(null, "", "#" + SEQ[n - 1]);
   hush(s.set != null);
+  BGM.set(!!s.bgm);
   if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); if (spec(old).song) { p.src = "about:blank"; p.remove(); } else setTimeout(() => p.remove(), 800); }
   let on = [];
   clearTimeout(go.rest);
@@ -137,6 +146,7 @@ function moved(x) {
   $("next").classList.toggle("show", x > w * .92 && cur < TOTAL);
   $("prev").classList.toggle("show", x >= 0 && x < w * .08 && cur > 1);
   $("full").classList.toggle("show", x >= 0 && !inQuiz && !document.fullscreenElement);
+  $("bgm").classList.toggle("show", x >= 0 && !!spec(cur).bgm);
   document.body.classList.remove("idle"); clearTimeout(idle);
   idle = setTimeout(() => { document.querySelectorAll(".show").forEach((e) => e.classList.remove("show")); document.body.classList.add("idle"); }, 2500);
 }
@@ -192,6 +202,19 @@ addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); else keys(e)
 addEventListener("hashchange", () => go(fromHash()));
 const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
 document.addEventListener("visibilitychange", awake); awake();
+
+// 배경 노래 조절 막대
+function bgmText(msg) {
+  const s = BGM.state;
+  $("bgmText").textContent = msg || (!s.has ? "♪ 노래 파일이 아직 없어요" : s.blocked ? "♪ 화면을 한 번 클릭하면 노래가 나와요" : "♪ " + s.name);
+  $("bgmVol").hidden = !s.has;
+}
+BGM.onchange = () => bgmText();
+$("bgmVol").value = BGM.level();
+$("bgmVol").oninput = (e) => BGM.level(+e.target.value);
+$("bgmVol").onchange = (e) => e.target.blur();
+$("bgmFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { bgmText("♪ 노래를 확인하는 중…"); const m = await BGM.pick(f); bgmText("♪ " + m); moved(0); } };
+addEventListener("click", () => BGM.sync()); addEventListener("keydown", () => BGM.sync());
 
 go(fromHash());
 // 현장 인터넷이 느려도 끊기지 않게 나머지 그림과 영상을 차례로 받아 둠
