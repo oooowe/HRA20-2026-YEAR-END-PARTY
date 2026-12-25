@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button class="nav" id="next" type="button" aria-label="다음 화면"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 <button id="full" type="button">전체 화면</button>
 <div id="bgm"><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
-<script src="bgm.js?v=3"></script>
+<script src="bgm.js?v=4"></script>
 <script>
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
@@ -199,7 +199,9 @@ $("next").onclick = () => next();
 $("prev").onclick = () => go(cur - 1);
 $("full").onclick = full;
 addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); else keys(e); });
-addEventListener("hashchange", () => go(fromHash()));
+// 전용 링크 #k=열쇠 로 열면 잠긴 배경 노래를 풀고, 주소에서 열쇠는 바로 지움
+function takeKey() { const m = location.hash.match(/^#k=([\w-]+)$/); if (!m) return false; history.replaceState(null, "", location.pathname); BGM.unlock(m[1], (t) => { bgmText("♪ " + t); moved(0); }); return true; }
+addEventListener("hashchange", () => { if (!takeKey()) go(fromHash()); });
 const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
 document.addEventListener("visibilitychange", awake); awake();
 
@@ -218,6 +220,7 @@ $("bgmVol").onchange = (e) => e.target.blur();
 $("bgmFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { bgmText("♪ 노래를 확인하는 중…"); const m = await BGM.pick(f); bgmText("♪ " + m); moved(0); } };
 addEventListener("click", () => BGM.sync()); addEventListener("keydown", () => BGM.sync());
 
+takeKey();
 go(fromHash());
 // 현장 인터넷이 느려도 끊기지 않게 나머지 그림과 영상을 차례로 받아 둠
 addEventListener("load", async () => {
