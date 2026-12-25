@@ -27,27 +27,30 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button id="full" type="button">전체 화면</button>
 <script>
 // ===== 화면 구성 =====
+// 화면 이름은 PPT 번호와 같고, "8-quiz"만 8번 그림 다음에 끼워 넣은 퀴즈 화면입니다.
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
 // 마무리 영상이 오면 show/ 폴더에 넣고 아래에 30: { video: "closing.mp4" } 를 추가하세요.
-const TOTAL = 32;
+const SEQ = Array.from({ length: 32 }, (_, i) => String(i + 1));
+SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
+const TOTAL = SEQ.length;
 const SPECIAL = {
-  4: { video: "opening.mp4" },
-  5: { page: "../feast.html" },
-  7: { set: 0 }, 8: { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
+  3: { page: "glow.html?n=03" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html" }, 31: { page: "glow.html?n=31" },
+  7: { set: 0 }, "8-quiz": { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
 };
 
 const $ = (id) => document.getElementById(id), stage = $("stage"), els = {};
+const fromHash = () => SEQ.indexOf(location.hash.slice(1)) + 1 || 1;
 let cur = 0, quiz = null, idle;
-const spec = (n) => SPECIAL[n] || {};
+const spec = (n) => SPECIAL[SEQ[n - 1]] || {}; // n = 순서(1부터)
 const add = (tag, props) => { const e = Object.assign(document.createElement(tag), props); stage.append(e); return e; };
 
 function img(n) {
   if (n < 1 || n > TOTAL || spec(n).video || spec(n).set != null) return null;
-  return els[n] || (els[n] = add("img", { alt: "", src: `slides/${String(n).padStart(2, "0")}.jpg` }));
+  return els[n] || (els[n] = add("img", { alt: "", src: `slides/${SEQ[n - 1].padStart(2, "0")}.jpg` }));
 }
 function video(n) {
   return els[n] || (els[n] = add("video", { src: spec(n).video, preload: "auto", playsInline: true,
-    onclick() { this.paused ? this.play() : this.pause(); } }));
+    onplay() { delete this.dataset.wait; }, onclick() { this.paused ? this.play() : this.pause(); } }));
 }
 // 안에 띄운 화면 위에서도 마우스와 전체 화면이 똑같이 동작하게 연결
 function hook(f) {
@@ -57,7 +60,7 @@ function hook(f) {
     w.addEventListener("pointermove", (e) => moved(x(e)));
     w.addEventListener("pointerdown", (e) => moved(x(e)));
     const grab = (e) => { e.stopImmediatePropagation(); e.preventDefault(); full(); };
-    w.addEventListener("keydown", (e) => { if (e.code === "KeyF" && !e.target.closest?.("input,textarea")) grab(e); }, true);
+    w.addEventListener("keydown", (e) => { if (e.code === "KeyF" && !e.target.closest?.("input,textarea")) grab(e); else if (f !== quiz) keys(e); }, true);
     w.addEventListener("click", (e) => { if (e.target.closest?.("#btnFull,#full")) grab(e); }, true);
     if (f !== quiz) w.addEventListener("dblclick", grab, true);
     const own = d.getElementById("full"); if (own) own.style.display = "none";
@@ -79,15 +82,15 @@ function openQuiz(set) {
 function go(n) {
   n = Math.min(TOTAL, Math.max(1, n)); if (n === cur) return;
   const old = cur, s = spec(n); cur = n;
-  history.replaceState(null, "", "#" + n);
+  history.replaceState(null, "", "#" + SEQ[n - 1]);
   if (els[old] && spec(old).video) els[old].pause();
   if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); setTimeout(() => p.remove(), 800); }
   let on = [];
   if (s.set != null) { openQuiz(s.set); on = [quiz]; }
-  else if (s.video) { const v = video(n); v.currentTime = 0; v.play().catch(() => {}); on = [v]; } // 막히면 화면을 한 번 누르면 재생
+  else if (s.video) { const v = video(n); v.pause(); v.currentTime = 0; v.dataset.wait = 1; on = [v]; } // 검은 화면에서 기다리다가 키를 누르면 시작
   else on = [img(n)];
   if (s.page) {
-    const p = els.page = add("iframe", { title: "만찬" }); hook(p);
+    const p = els.page = add("iframe", { title: "움직이는 화면" }); hook(p);
     p.addEventListener("load", () => { if (els.page === p) p.classList.add("on"); });
     p.src = s.page;
   }
@@ -112,15 +115,31 @@ function moved(x) {
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 addEventListener("pointermove", (e) => moved(e.clientX));
 addEventListener("pointerdown", (e) => moved(e.clientX));
-$("next").onclick = () => go(cur + 1);
+// 앞으로: 영상이 대기 중이면 먼저 재생
+function next(byKey) {
+  const v = spec(cur).video && els[cur];
+  if (v && v.error) return go(cur + 1); // 영상을 못 여는 경우에도 진행은 막히지 않게
+  if (v && v.dataset.wait) return v.play().catch(() => {});
+  if (v && byKey && !v.ended) { if (v.paused) v.play().catch(() => {}); return; } // 재생 중에는 키를 잘못 눌러도 끊기지 않음
+  go(cur + 1);
+}
+// 방향키·스페이스 (퀴즈 화면에서는 퀴즈가 받음)
+function keys(e) {
+  const fwd = ["ArrowRight", "ArrowDown", "Space", "PageDown"].includes(e.code), back = ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.code);
+  if (!fwd && !back) return;
+  e.preventDefault(); if (e.repeat) return;
+  if (spec(cur).set != null) { const w = quiz.contentWindow; w.focus(); if (e.code === "Space" || e.code === "ArrowRight") w.main?.(); return; }
+  fwd ? next(true) : go(cur - 1);
+}
+$("next").onclick = () => next();
 $("prev").onclick = () => go(cur - 1);
 $("full").onclick = full;
-addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); });
-addEventListener("hashchange", () => go(+location.hash.slice(1) || 1));
+addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); else keys(e); });
+addEventListener("hashchange", () => go(fromHash()));
 const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
 document.addEventListener("visibilitychange", awake); awake();
 
-go(+location.hash.slice(1) || 1);
+go(fromHash());
 // 현장 인터넷이 느려도 끊기지 않게 나머지 그림과 영상을 차례로 받아 둠
 addEventListener("load", async () => {
   for (let n = 1; n <= TOTAL; n++) {

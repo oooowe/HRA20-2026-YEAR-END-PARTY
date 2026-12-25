@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HRA 마법사의 밤</title>
+<style>
+html,body{margin:0;height:100%;background:#050302;overflow:hidden}
+#stage{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778vh);height:min(56.25vw,100vh);animation:in 2.5s ease-out both}
+#stage>*{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none}
+#full{position:fixed;right:18px;bottom:18px;padding:10px 16px;border:1px solid #d9b45f;border-radius:4px;background:#140c06d9;color:#f6dc94;font:15px/1.2 sans-serif;cursor:pointer;transition:opacity .5s}
+.idle{cursor:none}
+.idle #full{opacity:0;pointer-events:none}
+@keyframes in{from{opacity:0}}
+</style>
+</head>
+<body>
+<main id="stage">
+<img id="bg" alt="">
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+</main>
+<button id="full" type="button">전체 화면 (F)</button>
+
+<script id="frag" type="x-shader">#version 300 es
+precision highp float;
+uniform sampler2D tex; uniform float t; uniform float lightY;
+in vec2 uv; out vec4 col;
+// 좌표는 모두 1920x1080 기준
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
+float box(vec2 p,vec2 a,vec2 b,float s){vec2 q=smoothstep(a-s,a+s,p)*(1.-smoothstep(b-s,b+s,p));return q.x*q.y;}
+float ell(vec2 p,vec2 c,vec2 r){return 1.-smoothstep(.75,1.1,length((p-c)/r));}
+float ln(float v,float at,float w){return 1.-smoothstep(w,w+1.5,abs(v-at));}
+void main(){
+  vec2 p=uv*vec2(1920,1080);
+  vec3 c=texture(tex,uv).rgb, soft=textureLod(tex,uv,4.).rgb, wide=textureLod(tex,uv,6.5).rgb;
+  float title=box(p,vec2(715,365),vec2(1240,745),4.);
+  vec2 e=abs(p-vec2(960,540));                          // 테두리 선이 있는 좁은 띠
+  float inF=max(max(ln(e.x,890.,4.),ln(e.x,872.,2.5))*step(e.y,432.),max(ln(e.y,478.,4.),ln(e.y,460.,2.5))*step(e.x,844.));
+  inF=max(inF,ln(length(e-vec2(890,478)),48.,4.)*step(e.x,893.)*step(e.y,481.));
+  // 사진 속 촛불과 횃불: 모양은 그대로 두고 자리마다 다르게 숨 쉬듯 밝아짐
+  float up=(1.-smoothstep(lightY-40.,lightY+40.,p.y))*(1.-inF)*(1.-title);
+  float fl=.7*noise(p/70.+vec2(t*.55,-t*.4))+.3*noise(p/40.+vec2(-t*1.3,t*.9));
+  float hot=smoothstep(.34,.62,lum(c))*up;
+  c*=1.+hot*(fl*.75-.12)*vec3(1.1,1.,.85);
+  c+=vec3(1.,.56,.2)*smoothstep(.2,.5,lum(soft))*up*fl*.30;
+
+  // 금색 글자 위로 지나가는 빛
+  float gold=smoothstep(.10,.32,c.r-c.b)*smoothstep(.28,.55,lum(c));
+  float d=p.x+p.y*.45, sweep=mod(t,8.)/8.*2600.-100.;
+  float band=exp(-pow((d-sweep)/46.,2.))+.35*exp(-pow((d-sweep+95.)/26.,2.));
+  c+=gold*title*band*vec3(.75,.7,.55);
+  c+=vec3(1.,.66,.25)*max(0.,lum(wide)-.12)*box(p,vec2(790,500),vec2(1130,610),130.)*(.30+.22*sin(t*1.1));
+  // 테두리를 따라 도는 빛 두 줄기
+  float a=atan((p.y-540.)/540.,(p.x-960.)/960.)/6.28318;
+  float r=fract(a*2.-t/11.);
+  float line=smoothstep(.06,.2,c.r-c.b)*smoothstep(.2,.4,lum(c));
+  c+=inF*line*pow(r,14.)*(1.-smoothstep(.975,1.,r))*vec3(.9,.75,.45);
+  col=vec4(c,1);
+}
+</script>
+<script>
+const $=id=>document.getElementById(id), W=1920, H=1080, rnd=(a,b)=>a+Math.random()*(b-a);
+// 주소의 ?n= 으로 슬라이드를 고름. lightY: 불빛이 있는 높이(이 아래 얼굴과 옷은 건드리지 않음)
+const PAGES={'03':{lightY:125,spots:[[212,40],[395,35],[640,155],[905,135],[1012,140],[830,160],[1560,40],[1690,35],[1420,110]]},
+ '31':{lightY:300,spots:[[225,190],[580,215],[745,120],[1160,120],[1430,205],[1548,205],[1735,190],[330,60],[1330,70],[108,480],[172,610]]}};
+const N=new URLSearchParams(location.search).get('n')||'03', PG=PAGES[N]||PAGES['03'];
+$('bg').src=`slides/${N}.jpg`;
+
+const stage=$('stage'), gl=$('gl').getContext('webgl2',{alpha:false,powerPreference:'high-performance'});
+const fx=$('fx'), g=fx.getContext('2d');
+let draw=()=>{}, S=1;
+function resize(){
+  const w=Math.round(Math.min(stage.clientWidth*devicePixelRatio,2560)), h=Math.round(w*9/16);
+  $('gl').width=w; $('gl').height=h; if(gl) gl.viewport(0,0,w,h);
+  fx.width=Math.min(w,1920); fx.height=Math.round(fx.width*9/16); S=fx.width/W;
+}
+function initGL(){
+  const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s;};
+  const P=gl.createProgram();
+  gl.attachShader(P,sh(gl.VERTEX_SHADER,`#version 300 es
+  out vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`));
+  gl.attachShader(P,sh(gl.FRAGMENT_SHADER,$('frag').textContent.trim()));
+  gl.linkProgram(P); if(!gl.getProgramParameter(P,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(P));
+  gl.useProgram(P);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,$('bg'));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.uniform1f(gl.getUniformLocation(P,'lightY'),PG.lightY);
+  const T=gl.getUniformLocation(P,'t');
+  draw=t=>{gl.uniform1f(T,t);gl.drawArrays(gl.TRIANGLES,0,3);};
+}
+
+// 빛 알갱이 그림은 미리 한 번만 그려 두고 재사용
+function sprite(n,paint){const c=document.createElement('canvas');c.width=c.height=n;paint(c.getContext('2d'),n);return c;}
+const dot=stops=>sprite(128,(c,n)=>{const r=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+  stops.forEach(([o,k])=>r.addColorStop(o,k));c.fillStyle=r;c.fillRect(0,0,n,n);});
+const GOLD=dot([[0,'#fffbe8'],[.12,'#ffe6a0'],[.3,'rgba(255,190,80,.35)'],[1,'rgba(255,150,40,0)']]);
+const BOKEH=dot([[0,'rgba(255,190,90,.45)'],[.72,'rgba(255,180,80,.55)'],[.86,'rgba(255,215,140,.75)'],[1,'rgba(255,180,80,0)']]);
+const STAR=sprite(256,(c,n)=>{const m=n/2;c.globalCompositeOperation='lighter';
+  for(const[a,b]of[[1,.016],[.016,1]]){c.save();c.translate(m,m);c.scale(a,b);
+    const r=c.createRadialGradient(0,0,0,0,0,m);r.addColorStop(0,'#fff');r.addColorStop(.35,'rgba(255,225,150,.7)');r.addColorStop(1,'rgba(255,190,90,0)');
+    c.fillStyle=r;c.beginPath();c.arc(0,0,m,0,7);c.fill();c.restore();}
+  c.drawImage(GOLD,m-34,m-34,68,68);});
+
+const dust=Array.from({length:75},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(3,10),v:rnd(7,26),s:rnd(.6,2.4),p:rnd(0,7)}));
+const bokeh=Array.from({length:9},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(22,75),v:rnd(3,9),s:rnd(.15,.5),p:rnd(0,7)}));
+// 별빛이 터지는 자리: 글자, 테두리 장식, 트리, 잔
+const SPOTS=[[745,500],[905,480],[1010,478],[1178,478],[752,384],[1160,384],[970,720],[960,61],[960,1018],[70,540],[1850,540],...PG.spots];
+const glints=[]; let nextGlint=1.2;
+const put=(im,x,y,r,a)=>{if(a>.004){g.globalAlpha=Math.min(1,a);g.drawImage(im,(x-r)*S,(y-r)*S,2*r*S,2*r*S);}};
+// 제목 뒤에서는 알갱이를 흐리게 해서 글자가 또렷하게 보이도록 함
+const clear=(x,y)=>x>725&&x<1200&&y>460&&y<650?.25:1;
+
+function particles(t,dt){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,fx.width,fx.height);g.globalCompositeOperation='lighter';
+  for(const b of bokeh){b.y-=b.v*dt;if(b.y<-90){b.y=H+90;b.x=rnd(0,W);}
+    put(BOKEH,b.x+Math.sin(t*.12+b.p)*50,b.y,b.r,(.05+.11*(.5+.5*Math.sin(t*b.s+b.p)))*clear(b.x,b.y));}
+  for(const d of dust){d.y-=d.v*dt;if(d.y<-15){d.y=H+15;d.x=rnd(0,W);}
+    const x=d.x+Math.sin(t*.35+d.p)*30;
+    put(GOLD,x,d.y,d.r,(.1+.9*Math.pow(.5+.5*Math.sin(t*d.s+d.p),3))*clear(x,d.y));}
+  if(t>nextGlint){nextGlint=t+rnd(.45,1.2);const q=SPOTS[Math.random()*SPOTS.length|0];
+    glints.push({x:q[0]+rnd(-4,4),y:q[1]+rnd(-4,4),t0:t,l:rnd(.9,1.8),r:rnd(22,56)});}
+  for(let i=glints.length;i--;){const q=glints[i],k=(t-q.t0)/q.l;if(k>=1){glints.splice(i,1);continue;}
+    const e=Math.sin(Math.PI*k);put(STAR,q.x,q.y,q.r*(.5+.5*e),e*e);}
+}
+
+let last=0,time=0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;draw(time);particles(time,dt);requestAnimationFrame(frame);}
+
+const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});
+$('full').onclick=full; stage.ondblclick=full;
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'||e.code==='KeyF')full();});
+let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),2500);};
+addEventListener('pointermove',wake);addEventListener('pointerdown',wake);wake();
+// 식사 시간 동안 화면이 꺼지지 않게 함
+const awake=()=>{if(document.visibilityState==='visible')navigator.wakeLock?.request('screen').catch(()=>{});};
+document.addEventListener('visibilitychange',awake);awake();
+$('gl').addEventListener('webglcontextlost',()=>location.reload());
+
+addEventListener('resize',resize);
+$('bg').decode().then(()=>{
+  resize();
+  try{if(!gl)throw Error('WebGL2 없음');initGL();}catch(e){console.error(e);$('gl').remove();} // 실패하면 원본 이미지 위에 알갱이만
+  requestAnimationFrame(n=>{last=n;frame(n);});
+});
+</script>
+</body>
+</html>
