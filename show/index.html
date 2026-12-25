@@ -35,7 +35,7 @@ const SEQ = Array.from({ length: 32 }, (_, i) => String(i + 1));
 SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
 const TOTAL = SEQ.length;
 const SPECIAL = {
-  3: { page: "glow.html?n=03" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html" }, 31: { page: "glow.html?n=31" },
+  3: { page: "glow.html?n=03&v=3" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=3" }, 31: { page: "glow.html?n=31&v=3" },
   7: { set: 0 }, "8-quiz": { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
 };
 
@@ -95,7 +95,7 @@ function go(n) {
     // 첫 장면이 실제로 그려진 뒤에 같은 그림 위로 겹쳐 보여 줌
     p.addEventListener("load", () => { const t0 = Date.now(); (function wait() {
       if (els.page !== p) return;
-      if (p.contentWindow.ready || Date.now() - t0 > 5000) p.classList.add("on"); else setTimeout(wait, 50);
+      if (p.contentWindow.ready || Date.now() - t0 > 1500) p.classList.add("on"); else setTimeout(wait, 50);
     })(); });
     p.src = s.page;
   }

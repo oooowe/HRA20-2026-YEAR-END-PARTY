@@ -61,7 +61,7 @@ void main(){
   float a=atan((p.y-540.)/540.,(p.x-960.)/960.)/6.28318;
   float r=fract(a*2.-t/11.);
   float line=smoothstep(.06,.2,c.r-c.b)*smoothstep(.2,.4,lum(c));
-  c+=inF*line*pow(r,14.)*(1.-smoothstep(.975,1.,r))*vec3(.9,.75,.45);
+  if(inF>0.)c+=inF*line*pow(r,14.)*(1.-smoothstep(.975,1.,r))*vec3(.9,.75,.45);
   col=vec4(c,1);
 }
 </script>
@@ -75,11 +75,11 @@ $('bg').src=`slides/${N}.jpg`;
 
 const stage=$('stage'), gl=$('gl').getContext('webgl2',{alpha:false,powerPreference:'high-performance'});
 const fx=$('fx'), g=fx.getContext('2d');
-let draw=()=>{}, S=1;
+let draw=()=>{}, S=1, quality=1;
 function resize(){
-  const w=Math.round(Math.min(stage.clientWidth*devicePixelRatio,2560)), h=Math.round(w*9/16);
+  const full=Math.min(stage.clientWidth*devicePixelRatio,1920), w=Math.round(full*quality), h=Math.round(w*9/16);
   $('gl').width=w; $('gl').height=h; if(gl) gl.viewport(0,0,w,h);
-  fx.width=Math.min(w,1920); fx.height=Math.round(fx.width*9/16); S=fx.width/W;
+  fx.width=Math.round(full); fx.height=Math.round(fx.width*9/16); S=fx.width/W;
 }
 function initGL(){
   const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
@@ -113,8 +113,8 @@ const STAR=sprite(256,(c,n)=>{const m=n/2;c.globalCompositeOperation='lighter';
     c.fillStyle=r;c.beginPath();c.arc(0,0,m,0,7);c.fill();c.restore();}
   c.drawImage(GOLD,m-34,m-34,68,68);});
 
-const dust=Array.from({length:75},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(3,10),v:rnd(7,26),s:rnd(.6,2.4),p:rnd(0,7)}));
-const bokeh=Array.from({length:9},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(22,75),v:rnd(3,9),s:rnd(.15,.5),p:rnd(0,7)}));
+const dust=Array.from({length:120},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(8,20),v:rnd(7,26),s:rnd(.6,2.4),p:rnd(0,7)}));
+const bokeh=Array.from({length:12},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(22,75),v:rnd(3,9),s:rnd(.15,.5),p:rnd(0,7)}));
 // 별빛이 터지는 자리: 글자, 테두리 장식, 트리, 잔
 const SPOTS=[[745,500],[905,480],[1010,478],[1178,478],[752,384],[1160,384],[970,720],[960,61],[960,1018],[70,540],[1850,540],...PG.spots];
 const glints=[]; let nextGlint=1.2;
@@ -128,15 +128,19 @@ function particles(t,dt){
     put(BOKEH,b.x+Math.sin(t*.12+b.p)*50,b.y,b.r,(.05+.11*(.5+.5*Math.sin(t*b.s+b.p)))*clear(b.x,b.y));}
   for(const d of dust){d.y-=d.v*dt;if(d.y<-15){d.y=H+15;d.x=rnd(0,W);}
     const x=d.x+Math.sin(t*.35+d.p)*30;
-    put(GOLD,x,d.y,d.r,(.1+.9*Math.pow(.5+.5*Math.sin(t*d.s+d.p),3))*clear(x,d.y));}
-  if(t>nextGlint){nextGlint=t+rnd(.45,1.2);const q=SPOTS[Math.random()*SPOTS.length|0];
-    glints.push({x:q[0]+rnd(-4,4),y:q[1]+rnd(-4,4),t0:t,l:rnd(.9,1.8),r:rnd(22,56)});}
+    put(GOLD,x,d.y,d.r,(.1+.9*Math.pow(.5+.5*Math.sin(t*d.s+d.p),2))*clear(x,d.y));}
+  if(t>nextGlint){nextGlint=t+rnd(.15,.5);const q=SPOTS[Math.random()*SPOTS.length|0];
+    glints.push({x:q[0]+rnd(-4,4),y:q[1]+rnd(-4,4),t0:t,l:rnd(.9,1.8),r:rnd(36,84)});}
   for(let i=glints.length;i--;){const q=glints[i],k=(t-q.t0)/q.l;if(k>=1){glints.splice(i,1);continue;}
     const e=Math.sin(Math.PI*k);put(STAR,q.x,q.y,q.r*(.5+.5*e),e*e);}
 }
 
 let last=0,time=0;
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;draw(time);particles(time,dt);window.ready=true;requestAnimationFrame(frame);}
+// 느린 노트북에서는 배경 해상도를 조금씩 낮춰 끊기지 않게 함 (초당 48장 미만일 때)
+let slowT=0,slowN=0;
+function adapt(ms){if(time<1.5||ms>1000)return;slowT+=ms;if(++slowN<60)return;
+  if(slowT/slowN>21&&quality>.6){quality=Math.max(.6,quality-.15);resize();}slowT=slowN=0;}
+function frame(now){adapt(now-last);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;draw(time);particles(time,dt);window.ready=true;requestAnimationFrame(frame);}
 
 const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});
 $('full').onclick=full; stage.ondblclick=full;
