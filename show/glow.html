@@ -27,49 +27,67 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 
 <script id="frag" type="x-shader">#version 300 es
 precision highp float;
-uniform sampler2D tex; uniform float t; uniform float lightY;
+uniform sampler2D tex; uniform float t; uniform float lightY; uniform vec4 skip;
 in vec2 uv; out vec4 col;
 // 좌표는 모두 1920x1080 기준
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// 흐린 그림을 네모 자국 없이 읽기 (4번 나눠 읽는 B-스플라인)
+vec3 blurAt(vec2 u,float lod){
+  vec2 sz=vec2(textureSize(tex,int(lod))),q=u*sz-.5,f=fract(q);q-=f;
+  vec2 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3;
+  vec2 a=w0+w1,b=w2+w3,pa=(q-.5+w1/a)/sz,pb=(q+1.5+w3/b)/sz;
+  return (textureLod(tex,pa,lod).rgb*a.x+textureLod(tex,vec2(pb.x,pa.y),lod).rgb*b.x)*a.y
+        +(textureLod(tex,vec2(pa.x,pb.y),lod).rgb*a.x+textureLod(tex,pb,lod).rgb*b.x)*b.y;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 float box(vec2 p,vec2 a,vec2 b,float s){vec2 q=smoothstep(a-s,a+s,p)*(1.-smoothstep(b-s,b+s,p));return q.x*q.y;}
 float ell(vec2 p,vec2 c,vec2 r){return 1.-smoothstep(.75,1.1,length((p-c)/r));}
 float ln(float v,float at,float w){return 1.-smoothstep(w,w+1.5,abs(v-at));}
 void main(){
   vec2 p=uv*vec2(1920,1080);
-  vec3 c=texture(tex,uv).rgb, soft=textureLod(tex,uv,4.).rgb, wide=textureLod(tex,uv,6.5).rgb;
+  vec3 c=texture(tex,uv).rgb;
   float title=box(p,vec2(715,365),vec2(1240,745),4.);
   vec2 e=abs(p-vec2(960,540));                          // 테두리 선이 있는 좁은 띠
-  float inF=max(max(ln(e.x,890.,4.),ln(e.x,872.,2.5))*step(e.y,432.),max(ln(e.y,478.,4.),ln(e.y,460.,2.5))*step(e.x,844.));
-  inF=max(inF,ln(length(e-vec2(890,478)),48.,4.)*step(e.x,893.)*step(e.y,481.));
+  float inF=max(max(ln(e.x,890.,2.),ln(e.x,872.,.8))*step(e.y,432.),max(ln(e.y,478.,2.),ln(e.y,460.,.8))*step(e.x,844.));
+  inF=max(inF,ln(length(e-vec2(890,478)),48.,2.)*step(e.x,893.)*step(e.y,481.));
   // 사진 속 촛불과 횃불: 모양은 그대로 두고 자리마다 다르게 숨 쉬듯 밝아짐
   float up=(1.-smoothstep(lightY-40.,lightY+40.,p.y))*(1.-inF)*(1.-title);
-  float fl=.7*noise(p/70.+vec2(t*.55,-t*.4))+.3*noise(p/40.+vec2(-t*1.3,t*.9));
-  float hot=smoothstep(.34,.62,lum(c))*up;
-  c*=1.+hot*(fl*.75-.12)*vec3(1.1,1.,.85);
-  c+=vec3(1.,.56,.2)*smoothstep(.2,.5,lum(soft))*up*fl*.30;
+  if(up>0.){                                            // 불빛이 있는 위쪽만 계산
+  up*=smoothstep(.85,1.25,length((p-skip.xy)/skip.zw));  // 사람 머리는 제외
+  vec3 soft=blurAt(uv,4.), area=blurAt(uv,6.);
+  // 격자 없이 물결을 겹쳐 만든 느린 밝기 변화
+  float fl=.5+.27*sin(p.x/61.+1.7*sin(p.y/83.+t*.5)+t*.9)+.23*sin(p.x/37.-p.y/53.-t*1.7+2.*sin(p.x/97.));
+  // 주변보다 뚜렷하게 밝은 곳(불꽃)만. 넓고 평평한 벽은 제외
+  float hot=smoothstep(.40,.68,lum(c))*smoothstep(.05,.22,lum(c)-lum(area))*up;
+  c*=1.+hot*(fl*.6-.05)*vec3(1.1,1.,.85);
+  c+=vec3(1.,.56,.2)*smoothstep(.04,.24,lum(soft)-lum(area))*up*fl*.22;
+  }
 
   // 금색 글자 위로 지나가는 빛
+  if(title>0.){
+  vec3 wide=blurAt(uv,6.);
   float gold=smoothstep(.10,.32,c.r-c.b)*smoothstep(.28,.55,lum(c));
   float d=p.x+p.y*.45, sweep=mod(t,8.)/8.*2600.-100.;
   float band=exp(-pow((d-sweep)/46.,2.))+.35*exp(-pow((d-sweep+95.)/26.,2.));
   c+=gold*title*band*vec3(.75,.7,.55);
   c+=vec3(1.,.66,.25)*max(0.,lum(wide)-.12)*box(p,vec2(790,500),vec2(1130,610),130.)*(.30+.22*sin(t*1.1));
+  }
   // 테두리를 따라 도는 빛 두 줄기
+  if(inF>0.){
   float a=atan((p.y-540.)/540.,(p.x-960.)/960.)/6.28318;
   float r=fract(a*2.-t/11.);
   float line=smoothstep(.06,.2,c.r-c.b)*smoothstep(.2,.4,lum(c));
-  if(inF>0.)c+=inF*line*pow(r,14.)*(1.-smoothstep(.975,1.,r))*vec3(.9,.75,.45);
+  c+=inF*line*pow(r,14.)*(1.-smoothstep(.975,1.,r))*vec3(.9,.75,.45);
+  }
   col=vec4(c,1);
 }
 </script>
 <script>
 const $=id=>document.getElementById(id), W=1920, H=1080, rnd=(a,b)=>a+Math.random()*(b-a);
 // 주소의 ?n= 으로 슬라이드를 고름. lightY: 불빛이 있는 높이(이 아래 얼굴과 옷은 건드리지 않음)
-const PAGES={'03':{lightY:125,spots:[[212,40],[395,35],[640,155],[905,135],[1012,140],[830,160],[1560,40],[1690,35],[1420,110]]},
- '31':{lightY:300,spots:[[225,190],[580,215],[745,120],[1160,120],[1430,205],[1548,205],[1735,190],[330,60],[1330,70],[108,480],[172,610]]}};
+const PAGES={'03':{lightY:125,skip:[970,135,38,50],spots:[[212,40],[395,35],[640,155],[905,135],[1012,140],[830,160],[1560,40],[1690,35],[1420,110]]},
+ '31':{lightY:300,skip:[972,150,120,130],spots:[[225,190],[580,215],[745,120],[1160,120],[1430,205],[1548,205],[1735,190],[330,60],[1330,70],[108,480],[172,610]]}};
 const N=new URLSearchParams(location.search).get('n')||'03', PG=PAGES[N]||PAGES['03'];
 $('bg').src=`slides/${N}.jpg`;
 
@@ -96,7 +114,7 @@ function initGL(){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.uniform1f(gl.getUniformLocation(P,'lightY'),PG.lightY);
+  gl.uniform1f(gl.getUniformLocation(P,'lightY'),PG.lightY); gl.uniform4fv(gl.getUniformLocation(P,'skip'),PG.skip);
   const T=gl.getUniformLocation(P,'t');
   draw=t=>{gl.uniform1f(T,t);gl.drawArrays(gl.TRIANGLES,0,3);};
 }

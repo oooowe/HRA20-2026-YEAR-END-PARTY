@@ -9,6 +9,8 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 #stage>*{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;visibility:hidden;z-index:0;transition:opacity 0s .7s,visibility 0s .7s}
 /* 새 화면이 위에서 나타나는 동안 이전 화면은 그대로 두어 중간에 어두워지지 않음 */
 #stage>.on{opacity:1;visibility:visible;z-index:1;transition:opacity .7s}
+/* 다 쓴 퀴즈 화면은 뒤에서 그리지 않고 쉬게 함 (참가자 연결과 점수는 유지) */
+#stage>.rest{display:none}
 #stage img,#stage video{object-fit:contain}
 #stage video{background:#000}
 /* 화살표는 안 보일 때도 그 자리를 누르면 넘어감 */
@@ -35,7 +37,7 @@ const SEQ = Array.from({ length: 32 }, (_, i) => String(i + 1));
 SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
 const TOTAL = SEQ.length;
 const SPECIAL = {
-  3: { page: "glow.html?n=03&v=3" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=3" }, 31: { page: "glow.html?n=31&v=3" },
+  3: { page: "glow.html?n=03&v=5" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=3" }, 31: { page: "glow.html?n=31&v=5" },
   7: { set: 0 }, "8-quiz": { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
 };
 
@@ -87,6 +89,8 @@ function go(n) {
   if (els[old] && spec(old).video) els[old].pause();
   if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); setTimeout(() => p.remove(), 800); }
   let on = [];
+  clearTimeout(go.rest);
+  if (quiz) { if (s.set != null) quiz.classList.remove("rest"); else go.rest = setTimeout(() => quiz.classList.add("rest"), 900); }
   if (s.set != null) { openQuiz(s.set); on = [quiz]; }
   else if (s.video) { const v = video(n); v.pause(); v.currentTime = 0; v.dataset.wait = 1; on = [v]; } // 검은 화면에서 기다리다가 키를 누르면 시작
   else on = [img(n)];
