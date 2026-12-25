@@ -1,0 +1,91 @@
+/* HRA 마법 퀴즈 공통 스타일 */
+:root {
+  --bg: #24406f; --bg2: #2f5089;
+  --ink: #fffaf0; --muted: #f0e3c2;
+  --gold: #ffd877; --gold-deep: #b8954f;
+  --parch: #f3e6c4; --parch-ink: #3a2a17;
+  --g: #a3262a; --r: #24508f; --h: #d6a62a; --s: #23704a;
+  --ok: #2f8a4f; --no: #9b2c2c;
+  --serif: "Cinzel", Georgia, serif;
+  --deco: "Cinzel Decorative", "Cinzel", Georgia, serif;
+  --kr: "Gowun Batang", "Apple SD Gothic Neo", "Malgun Gothic", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--kr); line-height: 1.5;
+  -webkit-tap-highlight-color: transparent; overflow-x: hidden; word-break: keep-all; overflow-wrap: anywhere;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+/* 배경: 대연회장 + 어둠 + 떠다니는 촛불빛 */
+.stage-bg { position: fixed; inset: 0; z-index: -2; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,226,150,.38), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgba(110,160,235,.35), transparent 60%),
+    linear-gradient(rgba(48,82,140,.86), rgba(30,54,98,.92)),
+    url("https://images.unsplash.com/photo-1511200903586-f88075762629?w=1800&q=60&auto=format&fit=crop") center 30% / cover;
+}
+.candles { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.candles i { position: absolute; width: 6px; height: 22px; border-radius: 2px; background: linear-gradient(#f6efe0, #cfc2a3);
+  animation: float 6s ease-in-out infinite; opacity: .75; }
+.candles i::before { content: ""; position: absolute; left: 50%; top: -12px; width: 8px; height: 12px; margin-left: -4px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(#fff6c8, #ffb43a 60%, transparent 70%);
+  box-shadow: 0 0 18px 6px rgba(255,190,90,.35); animation: flick .18s infinite alternate; }
+@keyframes float { 50% { transform: translateY(-14px); } }
+@keyframes flick { to { transform: scale(.9, 1.08); opacity: .85; } }
+
+/* 마법 모자 */
+.hat { display: block; width: 100%; height: auto; object-fit: contain; user-select: none;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.4)); transform-origin: 50% 90%; animation: sway 5s ease-in-out infinite; }
+@keyframes sway { 50% { transform: rotate(-2deg); } }
+
+/* 말풍선(양피지) */
+.bubble { position: relative; background: var(--parch); color: var(--parch-ink); border-radius: 18px; padding: 14px 18px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.45), inset 0 0 30px rgba(120,80,30,.25); font-weight: 700; }
+.bubble::after { content: ""; position: absolute; width: 22px; height: 22px; background: var(--parch); transform: rotate(45deg); }
+
+/* 보기 색 4가지 */
+.c0 { --c: var(--g); } .c1 { --c: var(--r); } .c2 { --c: var(--h); } .c3 { --c: var(--s); }
+.cicon { width: 1.2em; height: 1.2em; fill: currentColor; flex: none; }
+
+.btn { border: 1px solid var(--gold-deep); background: linear-gradient(#3a2a17, #20160b); color: var(--gold);
+  padding: 12px 22px; border-radius: 999px; font-weight: 700; letter-spacing: .02em; transition: transform .1s, box-shadow .2s; }
+.btn:hover { box-shadow: 0 0 18px rgba(228,204,150,.35); }
+.btn:active { transform: scale(.97); }
+.btn.gold { background: linear-gradient(#f0d9a0, #b8954f); color: #2b1d0c; border-color: #f0d9a0; }
+.btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
+
+.title-deco { font-family: var(--deco); color: var(--gold); text-shadow: 0 2px 0 rgba(20,30,60,.6), 0 0 24px rgba(255,216,119,.35); letter-spacing: .04em; margin: 0; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+/* 금빛 불꽃 (축하) */
+.spark { position: fixed; top: -10px; width: 8px; height: 14px; border-radius: 2px; z-index: 50; pointer-events: none;
+  animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: .2; } }
+
+/* 운영단 잠금 화면 */
+.gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(60,95,155,.95), rgba(30,54,98,.98)); }
+.gate-card { width: 100%; max-width: 380px; display: grid; gap: 12px; text-align: center; padding: 30px 26px; border-radius: 20px;
+  background: var(--parch); color: var(--parch-ink); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 50px rgba(120,80,30,.25); }
+.gate-card .title-deco { color: #5b1a1e; text-shadow: none; font-size: 26px; }
+.gate-card p { margin: 0; }
+.gate-hat { width: 140px; margin: -80px auto 0; }
+.gate-card input { padding: 14px; border-radius: 12px; border: 1px solid #b8954f; background: #fffaf0; color: #2b1d0c; font-size: 18px; text-align: center; }
+.gate-err { color: #9b2c2c; font-size: 14px; min-height: 1.2em; }
+.gate-back { color: #6b5434; font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; }
+}
+
+/* 점수 2배: 화면 가운데 크게 한 번 */
+.x2splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(circle, rgba(163,38,42,.55), rgba(30,54,98,.35) 70%); animation: x2bg 2.3s ease forwards; }
+.x2splash b { font-family: var(--kr); font-size: clamp(64px, 16vw, 220px); color: #fff; line-height: 1; white-space: nowrap;
+  text-shadow: 0 0 30px #ffcf6a, 0 0 70px #a3262a, 0 6px 0 #5b1a1e; animation: x2pop 2.3s cubic-bezier(.2,1.5,.4,1) forwards; }
+@keyframes x2pop { 0% { transform: scale(.2); opacity: 0; } 18% { transform: scale(1.1); opacity: 1; } 28%, 78% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
+@keyframes x2bg { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }

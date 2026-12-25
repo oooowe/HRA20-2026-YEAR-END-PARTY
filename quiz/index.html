@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070d16">
+<title>마법 모자의 시험</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="qz.css?v=14">
+<style>
+  /* ===================== 공통 ===================== */
+  body { min-height: 100dvh; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+    background: rgba(18,32,62,.85); border-bottom: 1px solid rgba(255,216,119,.45); backdrop-filter: blur(6px); position: sticky; top: 0; z-index: 5; }
+  .bar .me { display: flex; align-items: center; gap: 6px; font-weight: 700; flex: 1; min-width: 0; }
+  .bar .me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .pts { font-family: var(--serif); color: var(--gold); font-weight: 700; }
+  .bar .qn { font-size: 13px; color: var(--muted); }
+  .net { width: 8px; height: 8px; border-radius: 50%; background: #c33; flex: none; }
+  .net.ok { background: #4c4; }
+  #screen { flex: 1; display: flex; flex-direction: column; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+  .hat-sm { width: 190px; }
+  .bubble.top::after { left: 50%; bottom: -10px; margin-left: -11px; }
+
+  /* 입학 */
+  .join { width: 100%; max-width: 420px; display: grid; gap: 14px; }
+  .join h1 { font-size: 30px; text-align: center; line-height: 1.2; }
+  .join label { font-size: 14px; color: var(--muted); display: grid; gap: 6px; }
+  .join input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(255,216,119,.6); background: rgba(14,26,52,.55); font-size: 18px; outline: none; }
+  .join input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(228,204,150,.2); }
+  .join input.pin { font-family: var(--serif); letter-spacing: .3em; text-align: center; font-size: 26px; }
+  .join .btn { padding: 16px; font-size: 18px; }
+  .err { color: #ff9b8f; font-size: 14px; min-height: 1em; text-align: center; }
+  .staff-link { justify-self: center; background: none; border: 0; color: var(--muted); font-size: 13px; padding: 6px 10px; opacity: .75; }
+  .staff-link:hover { color: var(--gold); opacity: 1; }
+  .staff-menu .btn { text-decoration: none; display: block; }
+  .staff-menu .btn:not(.gold) { background: transparent; color: #5b1a1e; border-color: #b8954f; }
+  .staff-menu .gate-back { background: none; border: 0; text-decoration: underline; cursor: pointer; }
+
+  /* 보기 버튼 */
+  .ans { border: 0; border-radius: 16px; color: #fff; display: flex; align-items: center; gap: 12px; padding: 14px; font-weight: 700; text-align: left;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 92%, #fff), color-mix(in srgb, var(--c) 72%, #000));
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--c) 50%, #000); text-shadow: 0 1px 3px rgba(0,0,0,.5); transition: transform .08s; }
+  .ans:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 50%, #000); }
+  .ans .k { display: none; }
+  .tbar { height: 8px; border-radius: 4px; background: rgba(14,26,52,.5); overflow: hidden; }
+  .tbar i { display: block; height: 100%; background: var(--gold); transform-origin: left; }
+  .tbar.low i { background: #e0533e; }
+  .x2tag { justify-self: center; display: block; width: max-content; margin: 0 auto 6px; padding: 4px 14px; border-radius: 999px; background: var(--g); color: #fff; font-size: 15px; font-weight: 700; }
+
+  /* 결과 */
+  .result { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; border-radius: 20px; padding: 24px; }
+  .result.ok { background: radial-gradient(circle at 50% 30%, rgba(80,200,120,.35), rgba(20,60,35,.6)); }
+  .result.no { background: radial-gradient(circle at 50% 30%, rgba(220,80,70,.3), rgba(70,15,15,.6)); }
+  .result.none { background: rgba(14,26,52,.45); }
+  .result .big { font-size: 74px; line-height: 1; }
+  .result h2 { margin: 0; font-size: 30px; }
+  .result .gain { font-family: var(--serif); font-size: 34px; color: var(--gold); font-weight: 700; }
+  .pill { display: inline-block; padding: 6px 16px; border-radius: 999px; background: rgba(14,26,52,.6); border: 1px solid rgba(228,204,150,.35); }
+  .rankbig { font-family: var(--deco); font-size: 72px; color: var(--gold); line-height: 1; text-shadow: 0 0 30px rgba(228,204,150,.4); }
+  .toplist { width: 100%; max-width: 420px; display: grid; gap: 6px; text-align: left; }
+  .toplist div { display: flex; gap: 10px; padding: 8px 14px; border-radius: 10px; background: rgba(14,26,52,.5); }
+  .toplist div.mine { background: rgba(228,204,150,.3); }
+  .toplist b { font-family: var(--serif); color: var(--gold); width: 22px; }
+  .toplist span:last-child { margin-left: auto; font-family: var(--serif); }
+  .sent .chosen { width: 100%; max-width: 360px; justify-content: center; font-size: 22px; padding: 22px; pointer-events: none; }
+
+  /* ===================== 휴대폰 ===================== */
+  @media (max-width: 899px) {
+    .desk-only { display: none !important; }
+    .qscreen { flex: 1; display: grid; grid-template-rows: auto auto 1fr; gap: 12px; }
+    .qhead { background: var(--parch); color: var(--parch-ink); border-radius: 14px; padding: 12px 14px; font-weight: 700; font-size: 18px; line-height: 1.35; white-space: pre-line; text-align: center; }
+    .qhead img:not(.hat) { display: block; max-width: 100%; max-height: 34vh; margin: 8px auto 0; border-radius: 8px; }
+    .intro-m img:not(.hat) { display: block; max-width: 100%; max-height: 38vh; border-radius: 10px; border: 3px solid var(--parch); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; min-height: 52vh; }
+    .grid.n2 { grid-template-columns: 1fr; }
+    .ans { flex-direction: column; justify-content: center; text-align: center; font-size: 18px; }
+    .ans .cicon { width: 40px; height: 40px; }
+    .intro-m .bubble { font-size: 22px; white-space: pre-line; }
+  }
+
+  /* ===================== 노트북 ===================== */
+  @media (min-width: 900px) {
+    .mob-only { display: none !important; }
+    .bar { padding: 14px 40px; }
+    .bar .me { font-size: 18px; }
+    #screen { padding: 30px 40px; align-items: center; }
+    #screen > * { width: 100%; max-width: 1180px; }
+    .join-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; flex: 1; }
+    .join-wrap .hat-sm { width: 300px; }
+    .join { max-width: 460px; background: rgba(18,32,62,.7); border: 1px solid rgba(228,204,150,.3); border-radius: 22px; padding: 32px; }
+    .qscreen { flex: 1; display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; }
+    .qleft { display: grid; gap: 18px; }
+    .qleft .say { display: flex; gap: 16px; align-items: flex-start; }
+    .qleft .say .hat { width: 190px; flex: none; }
+    .qleft .bubble { font-size: 26px; line-height: 1.4; white-space: pre-line; }
+    .qleft .bubble::after { left: -10px; top: 40px; }
+    .qleft img:not(.hat) { max-width: 100%; max-height: 58vh; border-radius: 12px; border: 5px solid var(--parch); box-shadow: 0 14px 40px rgba(0,0,0,.5); justify-self: center; }
+    .qright { display: grid; gap: 14px; }
+    .grid { display: grid; gap: 14px; }
+    .ans { font-size: 22px; padding: 20px 22px; min-height: 76px; }
+    .ans .cicon { width: 34px; height: 34px; }
+    .ans .k { display: inline-grid; place-items: center; margin-left: auto; width: 30px; height: 30px; border-radius: 8px; border: 2px solid rgba(255,255,255,.6); font-family: var(--serif); font-size: 16px; }
+    .ans:hover { filter: brightness(1.12); transform: translateX(4px); }
+    .ans.picked { outline: 4px solid var(--gold); }
+    .ans.dim { opacity: .3; filter: grayscale(.7); }
+    .ans.right { outline: 4px solid var(--gold); box-shadow: 0 0 30px rgba(228,204,150,.6); }
+    .result { min-height: 380px; }
+    .side-result .result { min-height: 0; }
+    .board-d { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; flex: 1; }
+    .board-d .toplist div { padding: 14px 18px; font-size: 20px; }
+    .intro-m .bubble { font-size: 34px; max-width: 900px; white-space: pre-line; }
+    .intro-m img:not(.hat) { display: block; max-width: 100%; max-height: 50vh; border-radius: 12px; border: 5px solid var(--parch); }
+  }
+</style>
+</head>
+<body>
+<div class="stage-bg"></div><div class="candles" id="candles"></div>
+<header class="bar">
+  <span class="net" id="net"></span>
+  <span class="me" id="meBox"><span class="title-deco" style="font-size:16px">마법 모자의 시험</span></span>
+  <span class="qn" id="qn"></span>
+  <span class="pts" id="pts"></span>
+</header>
+<section id="screen"></section>
+
+<script src="lib/supabase.js"></script>
+<script src="sample.js?v=6"></script>
+<script src="qz-common.js?v=15"></script>
+<script>
+const { $, esc, icon, hatSVG, LINES, pick, rid } = QZ;
+document.getElementById("candles").innerHTML = Array.from({ length: 8 }, (_, i) =>
+  `<i style="left:${6 + i * 12 + Math.random() * 4}%;top:${3 + Math.random() * 12}%;animation-delay:${-Math.random() * 6}s"></i>`).join("");
+
+const FRESH = 3 * 3600e3; // 저장된 입학 정보 유지 시간 (지난 게임에 갇히지 않게)
+function lastPin() { try { const v = JSON.parse(localStorage.getItem("qz-last-pin")); return v && v.pin && Date.now() - v.at < FRESH ? v.pin : ""; } catch (e) { return ""; } }
+let pin = String(QZ.params.get("pin") || lastPin()).replace(/\D/g, "").slice(0, 4);
+let me = null, net = null, S = null, shown = "", deadline = 0, tTotal = 1;
+let x2Shown = -1, round = null, myAns = null, imgs = {}, lastJoin = 0, lastNeed = 0, connected = false;
+const meKey = () => "qz-me-" + pin;
+const isDesk = () => matchMedia("(min-width: 900px)").matches;
+
+// 이 탭 기억(sessionStorage) 우선, 브라우저가 탭을 닫았다 열어도 이어지도록 localStorage도 함께
+function loadMe() {
+  try { me = JSON.parse(sessionStorage.getItem(meKey()) || localStorage.getItem(meKey())); } catch (e) { me = null; }
+  if (me && !(me.at && Date.now() - me.at < FRESH)) me = null; // 오래된 입학 정보는 버림
+}
+function saveMe() { me.at = Date.now(); const s = JSON.stringify(me); sessionStorage.setItem(meKey(), s); localStorage.setItem(meKey(), s); localStorage.setItem("qz-last-pin", JSON.stringify({ pin, at: me.at })); }
+// 다른 PIN으로 다시 입학 (지난 게임 정보 지우고 입학 화면으로)
+function rejoin() {
+  sessionStorage.removeItem(meKey()); localStorage.removeItem(meKey()); localStorage.removeItem("qz-last-pin"); sessionStorage.removeItem("qz-ans");
+  location.href = location.pathname + (QZ.params.has("local") ? "?local" : "");
+}
+
+// ---------- 연결 ----------
+function connect() {
+  if (net) return;
+  net = QZ.net(pin, "player", onMsg, (st) => {
+    connected = st === "ok";
+    $("#net").classList.toggle("ok", connected);
+    if (connected) send({ t: "hello" });
+  });
+}
+const send = (m) => net && net.send({ ...m, pid: (me && me.pid) || "guest-" + rid(4) });
+
+function onMsg(m) {
+  if (m.t === "img") { if (S && m.rd != null && m.rd !== S.rd) return; imgs[m.qi] = m.d; const el = $("#qimg-" + m.qi); if (el) el.src = m.d; document.querySelectorAll(`[data-img="${m.qi}"]`).forEach((i) => { i.src = m.d; i.classList.remove("hidden"); }); return; }
+  if (m.t !== "s" || m.pin !== pin) return;
+  S = m;
+  // 진행자가 세트를 바꾸면(같은 PIN) 지난 세트의 답·사진·화면을 비움
+  if (m.rd != null && m.rd !== round) {
+    if (round != null || (myAns && myAns.rd !== m.rd)) { myAns = null; sessionStorage.removeItem("qz-ans"); imgs = {}; x2Shown = -1; shown = ""; }
+    round = m.rd;
+  }
+  if (me && m.ban && m.ban.includes(me.pid)) { localStorage.removeItem(meKey()); sessionStorage.removeItem(meKey()); me = null; shown = ""; return render("모자가 이름을 다시 지어달래요. 다시 입학해 주세요."); }
+  if (me && !m.ids.includes(me.pid) && Date.now() - lastJoin > 2000) { lastJoin = Date.now(); send({ t: "join", name: me.name }); }
+  if (m.left != null) { const d = performance.now() + m.left; if (Math.abs(d - deadline) > 400) deadline = d; }
+  if (m.q && m.q.img && !imgs[m.qi] && Date.now() - lastNeed > 2500) { lastNeed = Date.now(); send({ t: "need", qi: m.qi }); }
+  // 답이 전달 안 됐으면 다시 보냄
+  if (m.ph === "question" && myAns && myAns.qi === m.qi && me && !m.ans.includes(me.pid) && Date.now() - myAns.at > 2500) {
+    myAns.at = Date.now(); send({ t: "ans", rd: myAns.rd, qi: myAns.qi, c: myAns.c });
+  }
+  render();
+}
+
+// ---------- 화면 ----------
+function header() {
+  if (me) {
+    $("#meBox").innerHTML = `🪄<span>${esc(me.name)}</span>`;
+  }
+  const sc = S && me && S.sc && S.sc[me.pid];
+  $("#pts").textContent = sc ? sc[0].toLocaleString() + "점" : "";
+  $("#qn").textContent = S && S.qi >= 0 && S.ph !== "end" ? `${S.qi + 1}/${S.n}` : "";
+}
+
+function render(err) {
+  header();
+  if (!me || !pin) { if (shown !== "join") { shown = "join"; joinScreen(err); } return; }
+  if (!S) { key("wait0", () => `<div class="center"><div class="hat-sm">${hatSVG("sleep")}</div><p>마법 모자를 찾는 중이에요…</p><p class="muted">진행 화면이 켜져 있는지 확인해 주세요 (PIN ${pin})</p>
+    <button class="btn" id="rejoinBtn" type="button">다른 PIN으로 다시 입학</button><button type="button" class="staff-link" id="staffBtn2">🔒 운영단</button></div>`);
+    if ($("#rejoinBtn")) { $("#rejoinBtn").onclick = rejoin; $("#staffBtn2").onclick = staffMenu; }
+    return; }
+  const q = S.q, sc = S.sc && S.sc[me.pid];
+  const answered = myAns && myAns.qi === S.qi;
+  switch (S.ph) {
+    case "lobby":
+      key("lobby", () => `<div class="center talking"><div class="pill">${esc(S.title || "세트 " + (S.set || 0))}</div><div class="bubble top">${S.ids.includes(me.pid) ? "입학 완료! 곧 시험을 시작할게요~" : "입학 명부에 이름을 올리는 중이에요…"}</div>
+        <div class="hat-sm">${hatSVG()}</div><p class="muted">지금 <b id="joinedCnt">${S.ids.length}</b>명의 마법사가 모였어요</p>
+        <p class="muted desk-only">노트북에서는 숫자키 1·2·3·4로도 답할 수 있어요.</p></div>`, () => { const c = $("#joinedCnt"); if (c) c.textContent = S.ids.length; });
+      break;
+    case "intro":
+      key("intro" + S.qi, () => `<div class="center intro-m talking"><div class="pill">문제 ${S.qi + 1}${q.pts === 2 ? " · 점수 두 배!" : ""}</div>
+        <div class="bubble top">${esc(q.text)}</div>${qImg(S.qi)}<div class="tbar" id="tbar" style="width:100%;max-width:420px"><i></i></div><p class="muted">곧 보기가 나타나요…</p></div>`);
+      if (q.pts === 2 && x2Shown !== S.qi) { x2Shown = S.qi; QZ.x2Splash(); }
+      break;
+    case "question":
+      if (answered) key("sent" + S.qi, sentScreen, () => { const a = $("#ack"); if (a && S.ans.includes(me.pid)) a.textContent = "✔ 전달 완료! 정답 공개를 기다려 주세요."; });
+      else key("q" + S.qi, questionScreen);
+      if (q.pts === 2 && x2Shown !== S.qi) { x2Shown = S.qi; QZ.x2Splash(); }
+      break;
+    case "reveal":
+      key("rv" + S.qi, revealScreen);
+      break;
+    case "board":
+      key("bd" + S.qi, boardScreen);
+      break;
+    case "end":
+      key("end", endScreen);
+      break;
+  }
+}
+// 같은 화면이면 다시 그리지 않음 (버튼 누르는 중 깜빡임 방지)
+function key(k, html, update) {
+  if (shown !== k) { shown = k; $("#screen").innerHTML = html(); if (k.startsWith("q")) tTotal = QZ.ANS_S * 1000; else if (k.startsWith("intro")) tTotal = QZ.READ_S * 1000; }
+  else if (update) update();
+}
+
+function qImg(qi, cls = "") {
+  return S.q.img ? `<img data-img="${qi}" class="${imgs[qi] ? "" : "hidden"} ${cls}" src="${imgs[qi] || ""}" alt="문제 사진">` : "";
+}
+function questionScreen() {
+  const q = S.q;
+  return `<div class="qscreen">
+    <div class="qleft desk-only">${q.pts === 2 ? '<div class="x2tag">점수 2배</div>' : ""}<div class="say talking"><div>${hatSVG()}</div><div class="bubble">${esc(q.text)}</div></div>${qImg(S.qi)}</div>
+    <div class="qhead mob-only">${q.pts === 2 ? '<div class="x2tag">점수 2배</div>' : ""}${esc(q.text)}${qImg(S.qi)}</div>
+    <div class="qright">
+      <div class="tbar" id="tbar"><i></i></div>
+      <div class="grid n${q.ch.length}">${q.ch.map((c, i) => `<button class="ans c${i}" data-c="${i}">${icon(i)}<span>${esc(c)}</span><span class="k">${i + 1}</span></button>`).join("")}</div>
+    </div></div>`;
+}
+function sentScreen() {
+  const q = S.q, c = myAns.c;
+  return `<div class="center sent"><h2 style="margin:0">답을 보냈어요</h2>
+    <button class="ans chosen c${c}">${icon(c)}<span>${esc(q.ch[c])}</span></button>
+    <p class="muted" id="ack">전달하는 중…</p><div class="tbar" id="tbar" style="width:100%;max-width:360px"><i></i></div></div>`;
+}
+function revealScreen() {
+  const q = S.q, sc = S.sc && S.sc[me.pid], c = S.rv.c;
+  const st = sc ? sc[2] : -1, gain = sc ? sc[3] : 0, streak = sc ? sc[4] : 0;
+  const survey = q.pts === 0;
+  const cls = survey ? "none" : st === 1 ? "ok" : st === 0 ? "no" : "none";
+  if (navigator.vibrate) navigator.vibrate(st === 1 ? [60, 40, 60] : 200);
+  const card = `<div class="result ${cls}">
+    <div class="big">${survey ? "📜" : st === 1 ? "✨" : st === 0 ? "💥" : "⌛"}</div>
+    <h2>${survey ? "답해줘서 고마워요!" : st === 1 ? "정답!" : st === 0 ? "땡!" : "시간 초과"}</h2>
+    ${survey ? "" : st === 1 ? `<div class="gain">+${gain.toLocaleString()}</div>${streak >= 2 ? `<div class="pill">🔥 ${streak}연속 정답</div>` : ""}` : `<p>정답은 <b>“${esc(q.ch[c])}”</b></p>`}
+    <p class="muted">${esc(pick(st === 1 ? LINES.right : LINES.wrong))}</p>
+    ${sc ? `<div class="pill">현재 ${sc[1]}위 · ${sc[0].toLocaleString()}점</div>` : ""}</div>`;
+  if (!isDesk()) return card;
+  return `<div class="qscreen"><div class="qleft"><div class="say"><div>${hatSVG()}</div><div class="bubble">${esc(q.text)}</div></div>
+      <div class="grid">${q.ch.map((t, i) => `<div class="ans c${i} ${i === c ? "right" : "dim"} ${myAns && myAns.qi === S.qi && myAns.c === i ? "picked" : ""}">${icon(i)}<span>${esc(t)}</span>${i === c ? '<span class="k">✔</span>' : ""}</div>`).join("")}</div></div>
+    <div class="side-result">${card}</div></div>`;
+}
+function topList() {
+  return `<div class="toplist">${(S.top || []).map((t, i) => `<div class="${t[0] === me.name ? "mine" : ""}"><b>${i + 1}</b><span>${esc(t[0])}</span><span>${t[1].toLocaleString()}</span></div>`).join("")}</div>`;
+}
+function boardScreen() {
+  const sc = S.sc && S.sc[me.pid];
+  const mine = `<div class="center"><p class="muted">나의 순위</p><div class="rankbig">${sc ? sc[1] : "-"}<span style="font-size:.4em">위</span></div>
+    <div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div><p class="muted">${esc(pick(LINES.board))}</p></div>`;
+  return isDesk() ? `<div class="board-d">${mine}<div><h2 class="title-deco" style="margin-bottom:14px">TOP 5</h2>${topList()}</div></div>` : mine;
+}
+function endScreen() {
+  const sc = S.sc && S.sc[me.pid], r = sc ? sc[1] : 0;
+  const medal = r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : "🎓";
+  return `<div class="center talking"><div class="big" style="font-size:80px">${medal}</div>
+    <h1 class="title-deco" style="font-size:28px">${r && r <= 3 ? "최고의 마법사!" : "시험 종료!"}</h1>
+    <div class="rankbig">${r || "-"}<span style="font-size:.4em">위</span></div><div class="pill">${sc ? sc[0].toLocaleString() : 0}점</div>
+    ${topList()}<p class="muted">함께해서 즐거웠어요! Mischief Managed!</p></div>`;
+}
+
+function joinScreen(err) {
+  $("#screen").innerHTML = `<div class="join-wrap center">
+    <div class="desk-only talking"><div class="bubble top" style="font-size:22px;max-width:380px;margin:0 auto 6px">안녕하세요! 이름이 뭐예요?</div><div class="hat-sm" style="margin:auto">${hatSVG()}</div></div>
+    <form class="join" id="joinForm" autocomplete="off">
+      <div class="mob-only talking" style="display:grid;justify-items:center"><div class="hat-sm" style="width:110px">${hatSVG()}</div></div>
+      <h1 class="title-deco">마법 모자의 시험</h1>
+      <label>입학 PIN<input class="pin" id="fPin" inputmode="numeric" maxlength="4" placeholder="0000" value="${esc(pin)}" required></label>
+      <label>이름<input id="fName" maxlength="14" placeholder="예: 홍길동" required></label>
+      <p class="err" id="err">${esc(err || "")}</p>
+      <button class="btn gold">입학하기</button>
+      <button type="button" class="staff-link" id="staffBtn">🔒 운영단</button>
+    </form></div>`;
+  $("#staffBtn").onclick = staffMenu;
+  $("#joinForm").onsubmit = (e) => {
+    e.preventDefault();
+    const p = $("#fPin").value.replace(/\D/g, ""), name = $("#fName").value.trim();
+    if (p.length !== 4) return ($("#err").textContent = "PIN 4자리를 확인해 주세요.");
+    if (!name) return ($("#err").textContent = "이름을 적어 주세요.");
+    const moved = p !== pin && net;
+    pin = p; loadMe();
+    me = { pid: (me && me.name === name && me.pid) || rid(8), name }; // 다른 이름이면 새 사람
+    saveMe();
+    if (moved) return (location.href = "?pin=" + p + (QZ.LOCAL ? "&local" : "")); // 다른 방으로 다시 연결
+    shown = ""; lastJoin = Date.now();
+    connect(); send({ t: "join", name });
+    keepAwake(); render();
+  };
+}
+
+// ---------- 운영단 메뉴 (이 주소 하나로 진행·편집·QR까지) ----------
+async function staffMenu() {
+  await QZ.gate();
+  const box = document.createElement("div");
+  box.className = "gate";
+  box.innerHTML = `<div class="gate-card staff-menu">
+    <div class="gate-hat">${hatSVG()}</div>
+    <h2 class="title-deco">운영단 메뉴</h2>
+    <a class="btn gold" href="host.html">▶ 진행 화면 (빔프로젝터)</a>
+    <a class="btn" href="edit.html">✎ 문제 편집</a>
+    <a class="btn" href="qr.html">▦ 참가자 QR 화면</a>
+    <button type="button" class="gate-back" id="staffClose">← 참가 화면으로</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector("#staffClose").onclick = () => box.remove();
+}
+if (QZ.params.has("staff")) staffMenu();
+
+// ---------- 답하기 ----------
+function answer(c) {
+  if (!S || S.ph !== "question" || (myAns && myAns.qi === S.qi) || c >= S.q.ch.length) return;
+  myAns = { rd: S.rd, qi: S.qi, c, at: Date.now(), pin };
+  sessionStorage.setItem("qz-ans", JSON.stringify(myAns));
+  send({ t: "ans", rd: S.rd, qi: S.qi, c });
+  if (navigator.vibrate) navigator.vibrate(30);
+  render();
+}
+$("#screen").addEventListener("click", (e) => { const b = e.target.closest("button.ans[data-c]"); if (b) answer(+b.dataset.c); });
+document.addEventListener("keydown", (e) => { if (e.target.closest("input")) return; const n = +e.key; if (n >= 1 && n <= 4) answer(n - 1); });
+addEventListener("resize", () => { if (S && ["rv", "bd"].some((p) => shown.startsWith(p))) { shown = ""; render(); } });
+
+// 남은 시간 막대
+(function tick() {
+  requestAnimationFrame(tick);
+  const bar = $("#tbar"); if (!bar || !S) return;
+  const left = Math.max(0, deadline - performance.now());
+  bar.firstElementChild.style.transform = `scaleX(${left / tTotal})`;
+  bar.classList.toggle("low", left < 5000);
+})();
+
+// 화면 꺼짐 방지 (지원하는 폰만)
+let lock;
+async function keepAwake() { try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (me) keepAwake(); send({ t: "hello" }); } });
+
+// ---------- 시작 ----------
+try { myAns = JSON.parse(sessionStorage.getItem("qz-ans")); if (myAns && myAns.pin !== pin) myAns = null; } catch (e) {}
+if (pin) { loadMe(); if (me) { connect(); keepAwake(); } }
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마법 모자의 시험 · 참가자 QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="qz.css?v=14">
+<style>
+  body { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 16px; gap: 22px; text-align: center; }
+  .head { display: grid; justify-items: center; gap: 6px; }
+  .head .hat-wrap { width: 130px; }
+  .head h1 { font-size: clamp(30px, 5vw, 52px); }
+  .head p { margin: 0; font-family: var(--serif); letter-spacing: .3em; color: var(--muted); font-size: 13px; }
+  .card { background: var(--parch); color: var(--parch-ink); border-radius: 22px; padding: 26px 26px 22px; width: 100%; max-width: 440px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 0 50px rgba(120,80,30,.25); display: grid; gap: 12px; justify-items: center; }
+  .card h2 { margin: 0; font-size: 22px; }
+  #qr { padding: 12px; background: #fff8e6; border-radius: 12px; box-shadow: inset 0 0 0 2px #c9a86a; }
+  #qr img, #qr canvas { display: block; }
+  .url { font-size: 14px; color: #6b5434; word-break: break-all; }
+  ol { text-align: left; margin: 0; padding-left: 1.3em; line-height: 1.9; }
+  .acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .acts .btn { text-decoration: none; }
+  .card .btn:not(.gold) { background: transparent; color: #5b1a1e; border-color: #b8954f; }
+  .staff { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; color: var(--muted); font-size: 14px; }
+  .staff .btn { padding: 8px 16px; font-size: 14px; text-decoration: none; }
+</style>
+</head>
+<body class="talking">
+<div class="stage-bg"></div>
+<div class="head"><div class="hat-wrap" id="hat"></div><h1 class="title-deco">마법 모자의 시험</h1><p>HRA 20 · WIZARDS' NIGHT</p></div>
+
+<section class="card">
+  <h2>QR을 찍고 입학하세요</h2>
+  <div id="qr"></div>
+  <div class="url" id="url"></div>
+  <ol>
+    <li>QR을 찍거나 <b>참가하기</b>를 누르세요</li>
+    <li>큰 화면에 나온 <b>PIN 4자리</b>와 이름을 넣고</li>
+    <li><b>입학하기</b>를 누르면 끝!</li>
+  </ol>
+  <div class="acts">
+    <a class="btn gold" id="join" href="./">🪄 참가하기</a>
+    <button class="btn" id="save" type="button">QR 이미지 저장</button>
+  </div>
+</section>
+
+<div class="staff"><span>🔒 운영단 전용</span>
+  <a class="btn" href="host.html">진행 화면</a>
+  <a class="btn" href="edit.html">문제 편집</a>
+</div>
+
+<script src="lib/qrcode.min.js"></script>
+<script src="qz-common.js?v=15"></script>
+<script>
+  const url = new URL("./", location.href).href;
+  document.getElementById("hat").innerHTML = QZ.hatSVG();
+  document.getElementById("url").textContent = url.replace(/^https?:\/\//, "");
+  document.getElementById("join").href = url;
+  const box = document.getElementById("qr");
+  try { new QRCode(box, { text: url, width: 240, height: 240, colorDark: "#2a1d08", colorLight: "#fff8e6", correctLevel: QRCode.CorrectLevel.M }); }
+  catch (e) { box.textContent = "QR을 불러오지 못했어요. 위 주소로 접속하세요."; }
+  setTimeout(() => document.body.classList.remove("talking"), 2500);
+
+  // 인쇄·공지용 QR 이미지 (제목 포함 PNG)
+  document.getElementById("save").onclick = () => {
+    const src = box.querySelector("canvas"); if (!src) return;
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = 720; c.height = 860;
+    g.fillStyle = "#fff8e6"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#2a1d08"; g.textAlign = "center";
+    g.font = "bold 44px 'Gowun Batang', serif"; g.fillText("마법 모자의 시험", 360, 80);
+    g.font = "26px 'Gowun Batang', serif"; g.fillText("QR을 찍고 입학하세요 · HRA 2026", 360, 124);
+    g.imageSmoothingEnabled = false; g.drawImage(src, 100, 160, 520, 520);
+    g.font = "22px sans-serif"; g.fillText(url.replace(/^https?:\/\//, ""), 360, 740);
+    g.font = "24px 'Gowun Batang', serif"; g.fillText("큰 화면의 PIN 4자리를 넣어주세요", 360, 800);
+    const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "마법모자의시험_참가자QR.png"; a.click();
+  };
+</script>
+</body>
+</html>

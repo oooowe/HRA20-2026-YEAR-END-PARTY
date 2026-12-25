@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마법 모자의 시험 · 진행</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="qz.css?v=14">
+<style>
+  body { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 18px; padding: 12px 28px; background: rgba(18,32,62,.82); border-bottom: 2px solid rgba(255,216,119,.5); }
+  .top .brand { font-family: var(--deco); color: var(--gold); font-size: 20px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { border: 1px solid rgba(255,216,119,.7); border-radius: 999px; padding: 6px 16px; font-weight: 700; color: var(--gold); background: rgba(14,26,52,.7); white-space: nowrap; }
+  .chip b { font-family: var(--serif); font-size: 1.15em; letter-spacing: .12em; color: #fff; }
+  .net-dot { width: 10px; height: 10px; border-radius: 50%; background: #c33; display: inline-block; margin-right: 6px; }
+  .net-dot.ok { background: #4c4; box-shadow: 0 0 8px #4c4; }
+  main { position: relative; overflow: hidden; padding: 10px 36px 0; min-height: 0; }
+  .ctrl { display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 12px 28px 16px; }
+  .ctrl .sp { flex: 1; font-size: 14px; }
+  .ctrl a.btn { text-decoration: none; }
+  .kbd { font-family: var(--serif); font-size: 12px; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; margin-left: 6px; opacity: .7; }
+
+  /* --- 대기실 --- */
+  .lobby { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; height: 100%; align-items: center; }
+  .hat-wrap { position: relative; }
+  .lobby .hat-wrap .hat { max-width: 460px; display: block; margin: 70px auto 0; }
+  .lobby .bubble { font-size: clamp(18px, 1.8vw, 26px); max-width: 560px; margin: 0 auto; }
+  .lobby .bubble::after { left: 50%; bottom: -10px; margin-left: -11px; }
+  .lobby h1 { font-size: clamp(34px, 4vw, 64px); text-align: center; line-height: 1.15; }
+  .lobby .sub { text-align: center; font-family: var(--serif); color: var(--ink); letter-spacing: .3em; margin: 6px 0 18px; }
+  .join-card { background: var(--parch); color: var(--parch-ink); border-radius: 20px; padding: 26px; display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 0 50px rgba(120,80,30,.3); }
+  #qr { background: var(--parch); padding: 6px; border-radius: 8px; }
+  #qr img, #qr canvas { display: block; }
+  .join-card .pin { font-family: var(--serif); font-size: clamp(44px, 5vw, 80px); font-weight: 700; letter-spacing: .14em; line-height: 1; color: #5b1a1e; }
+  .join-card .url { font-size: 15px; word-break: break-all; margin-top: 10px; }
+  .roster { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; max-height: 32vh; overflow: auto; align-content: flex-start; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: rgba(14,26,52,.6); border: 1px solid rgba(255,216,119,.6);
+    font-weight: 700; font-size: 20px; animation: pop .4s cubic-bezier(.2,1.6,.5,1); }
+  .tag:hover { text-decoration: line-through; cursor: pointer; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } }
+
+  /* --- 문제 읽기 --- */
+  .intro { display: grid; grid-template-columns: 34% 1fr; gap: 30px; align-items: center; height: 100%; }
+  .intro .hat { max-width: 420px; }
+  .intro .qlabel { font-family: var(--deco); color: var(--gold); font-size: 28px; margin-bottom: 14px; }
+  .intro .bubble { font-size: clamp(28px, 3.2vw, 54px); line-height: 1.35; padding: 34px 40px; white-space: pre-line; }
+  .intro .bubble::after { left: -10px; top: 50%; margin-top: -11px; }
+  .intro .x2 { display: inline-block; margin-top: 18px; padding: 6px 18px; border-radius: 999px; background: var(--g); color: #fff; font-weight: 700; }
+  .readbar { height: 10px; background: rgba(14,26,52,.5); border-radius: 3px; margin-top: 26px; overflow: hidden; }
+  .readbar i { display: block; height: 100%; background: var(--gold); width: 100%; transform-origin: left; }
+
+  /* --- 문제 --- */
+  .qv { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; height: 100%; padding-bottom: 10px; }
+  .qtext { background: var(--parch); color: var(--parch-ink); border-radius: 14px; text-align: center; font-weight: 700; font-size: clamp(22px, 2.4vw, 40px);
+    padding: 14px 24px; box-shadow: 0 10px 30px rgba(0,0,0,.4); white-space: pre-line; line-height: 1.35; }
+  .mid { display: grid; grid-template-columns: 170px 1fr 170px; align-items: center; gap: 20px; min-height: 0; }
+  .media { height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .media img:not(.hat) { max-height: 100%; max-width: 100%; border-radius: 12px; border: 6px solid var(--parch); box-shadow: 0 16px 50px rgba(0,0,0,.6); object-fit: contain; }
+  .media > .hat-wrap { height: 100%; width: min(460px, 100%); display: flex; align-items: center; justify-content: center; }
+  .media > .hat-wrap .hat { max-height: 100%; }
+  .setbar { display: flex; gap: 6px; }
+  .setbar button { border: 1px solid rgba(255,216,119,.7); border-radius: 999px; padding: 6px 14px; font-weight: 700; color: var(--gold); background: rgba(14,26,52,.7); white-space: nowrap; }
+  .setbar button.on { background: var(--gold); color: #2b1d0c; border-color: var(--gold); box-shadow: 0 0 14px rgba(228,204,150,.5); }
+  .setbar button:hover:not(.on) { border-color: var(--gold); }
+  .side { display: grid; justify-items: center; gap: 14px; }
+  .timer { position: relative; width: 150px; height: 150px; justify-self: center; }
+  .timer svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .timer circle { fill: none; stroke-width: 10; }
+  .timer .bgc { stroke: rgba(255,255,255,.25); fill: rgba(14,26,52,.75); }
+  .timer .fg { stroke: var(--gold); stroke-linecap: round; transition: stroke .3s; }
+  .timer.low .fg { stroke: #e0533e; }
+  .timer .num { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 54px; font-weight: 700; }
+  .readq .qtext { font-size: clamp(30px, 3.6vw, 60px); padding: 28px 36px; }
+  .readq .soon { font-size: 24px; color: var(--gold); text-align: center; }
+  .x2tag { display: inline-block; padding: 10px 18px; border-radius: 14px; background: var(--g); color: #fff; font-size: 28px; font-weight: 700; box-shadow: 0 0 24px rgba(163,38,42,.7); }
+  .stat { text-align: center; }
+  .stat b { display: block; font-family: var(--serif); font-size: 60px; line-height: 1; color: #fff; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .choices.n2 { grid-template-columns: 1fr 1fr; }
+  .ch { position: relative; display: flex; align-items: center; gap: 18px; min-height: 92px; padding: 14px 24px; border-radius: 14px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 92%, #fff), color-mix(in srgb, var(--c) 75%, #000));
+    color: #fff; font-size: clamp(20px, 2vw, 34px); font-weight: 700; box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 55%, #000), 0 10px 24px rgba(0,0,0,.4);
+    text-shadow: 0 2px 4px rgba(0,0,0,.4); transition: opacity .4s, transform .4s, filter .4s; overflow: hidden; }
+  .ch .cicon { width: 46px; height: 46px; }
+  .ch .cnt { margin-left: auto; font-family: var(--serif); font-size: .9em; }
+  .ch .bar { position: absolute; left: 0; bottom: 0; height: 8px; background: rgba(255,255,255,.6); width: 0; transition: width .8s ease; }
+  .reveal .ch:not(.right) { opacity: .5; filter: grayscale(.6) brightness(.85); transform: scale(.97); }
+  .reveal .ch.right { transform: scale(1.02); box-shadow: 0 0 0 6px #fff, 0 0 0 10px var(--gold), 0 0 40px rgba(255,216,119,.8); }
+  .ch .ok { font-size: 1.2em; }
+  .say { display: flex; align-items: center; gap: 14px; }
+  .say .hat { width: 220px; flex: none; }
+  .say .bubble { font-size: 26px; }
+  .media > .say { height: 100%; max-width: 900px; }
+  .media > .say .hat-wrap { height: 100%; display: flex; align-items: center; }
+  .media > .say .hat { width: auto; height: 100%; max-height: 100%; max-width: 340px; }
+  .media > .say .bubble { font-size: clamp(22px, 2.2vw, 34px); }
+  /* 사진 있는 문제: 사진을 최대한 크게 (보기 버튼은 살짝 낮게), 모자는 옆 칸에 */
+  .hasimg { gap: 10px; }
+  .hasimg .qtext { padding: 10px 20px; }
+  .hasimg .mid { grid-template-columns: 190px 1fr 150px; gap: 14px; }
+  .hasimg .media img:not(.hat) { border-width: 4px; }
+  .hasimg .choices { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; } /* 보기 한 줄 → 사진 칸이 더 높아짐 */
+  .hasimg .ch { min-height: 66px; padding: 8px 20px; font-size: clamp(18px, 1.7vw, 28px); }
+  .hasimg .ch .cicon { width: 34px; height: 34px; }
+  .stat .hat { width: 150px; margin: 0 auto 8px; }
+  .stat .bubble { font-size: 19px; line-height: 1.35; padding: 10px 12px; margin-bottom: 12px; }
+  .stat .bubble::after { left: 50%; bottom: -9px; margin-left: -11px; }
+  .say .bubble::after { left: -9px; top: 50%; margin-top: -11px; }
+
+  /* --- 순위 --- */
+  .board { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; height: 100%; align-items: center; }
+  .board h2 { font-size: 40px; margin-bottom: 18px; }
+  .rank { display: grid; gap: 12px; }
+  .row { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 16px; align-items: center; padding: 14px 22px; border-radius: 12px;
+    background: linear-gradient(90deg, rgba(14,26,52,.75), rgba(14,26,52,.45)); border: 1px solid rgba(255,216,119,.5); font-size: 28px; font-weight: 700;
+    animation: slide .5s both; }
+  .row .no { font-family: var(--serif); color: var(--gold); font-size: 30px; text-align: center; }
+  .row .nm { display: flex; align-items: center; gap: 10px; }
+  .row .pt { font-family: var(--serif); }
+  .row .mv { font-size: 18px; color: #9ff09f; min-width: 50px; text-align: right; }
+  .row:nth-child(1) { background: linear-gradient(90deg, #ffd877, #e3b552); color: #2b1d0c; border-color: #fff; }
+  .row:nth-child(1) .no { color: #5b1a1e; }
+  @keyframes slide { from { transform: translateX(-60px); opacity: 0; } }
+
+  /* --- 최종 --- */
+  .end { text-align: center; height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+  .end h1 { font-size: 56px; margin-top: 8px; }
+  .podium { display: flex; justify-content: center; align-items: flex-end; gap: 24px; }
+  .pod { width: 240px; display: flex; flex-direction: column; align-items: center; gap: 10px; animation: rise 1s both; }
+  .pod .nm { font-size: 30px; font-weight: 700; }
+  .pod .pt { font-family: var(--serif); color: var(--gold); font-size: 22px; }
+  .pod .blk { width: 100%; border-radius: 12px 12px 0 0; background: linear-gradient(#f0d9a0, #8a6a30); color: #2b1d0c; font-family: var(--deco); font-size: 64px;
+    display: grid; place-items: center; box-shadow: 0 0 40px rgba(228,204,150,.35); }
+  .pod.p1 .blk { height: 260px; } .pod.p2 .blk { height: 190px; background: linear-gradient(#e6e6ea, #8c8f99); } .pod.p3 .blk { height: 140px; background: linear-gradient(#e0a878, #8a5530); }
+  .pod.p1 { animation-delay: 1.6s; } .pod.p2 { animation-delay: .9s; } .pod.p3 { animation-delay: .2s; }
+  @keyframes rise { from { transform: translateY(80px); opacity: 0; } }
+
+  @media (max-width: 900px) {
+    .lobby, .intro, .board { grid-template-columns: 1fr; }
+    .mid { grid-template-columns: 1fr; } .mid .stat { display: none; }
+    body { overflow: auto; height: auto; min-height: 100vh; }
+  }
+</style>
+</head>
+<body>
+<div class="stage-bg"></div><div class="candles" id="candles"></div>
+<header class="top">
+  <div class="brand">HRA · 마법 모자의 시험</div>
+  <div class="setbar" id="setbar" title="문제 세트 고르기 (PIN과 참가자는 그대로)"></div>
+  <span class="chip"><span class="net-dot" id="dot"></span><span id="netTxt">연결 중</span></span>
+  <span class="chip">PIN <b id="pinTop">----</b></span>
+  <span class="chip">입학 <b id="cntTop">0</b>명</span>
+  <span class="chip" id="qnTop">대기실</span>
+</header>
+<main id="view"></main>
+<footer class="ctrl">
+  <span class="sp muted" id="hint"></span>
+  <a class="btn" href="edit.html" id="editLink" target="_blank">✎ 문제 편집</a>
+  <button class="btn" id="btnSound" title="효과음">🔊</button>
+  <button class="btn" id="btnFull" title="전체 화면">⛶</button>
+  <button class="btn" id="btnReset">새 게임</button>
+  <button class="btn gold" id="btnMain">시험 시작<span class="kbd">Space</span></button>
+</footer>
+
+<script src="lib/supabase.js"></script>
+<script src="lib/qrcode.min.js"></script>
+<script src="sample.js?v=6"></script>
+<script src="qz-common.js?v=15"></script>
+<script>
+const { $, esc, icon, hatSVG, LINES, pick, beep, chime, qTime } = QZ;
+const SAVE = "qz-host-game";
+let book, quiz, G, net, sound = true, warn = "";
+let lastImgSent = {};
+const PTS = 100; // 정답 하나 = 100점 (2배 문제 200점). 빠르기는 점수와 상관없음
+
+// 촛불
+$("#candles").innerHTML = Array.from({ length: 14 }, (_, i) =>
+  `<i style="left:${5 + i * 6.7 + Math.random() * 3}%;top:${4 + Math.random() * 16}%;animation-delay:${-Math.random() * 6}s"></i>`).join("");
+
+const newGame = () => ({ pin: String(1000 + Math.floor(Math.random() * 9000)), phase: "lobby", set: 0, setv: 2, round: 1, qi: -1, players: {}, ans: {}, ban: [], startAt: 0, introEnd: 0, scored: false });
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) {} };
+const Q = () => quiz.questions[G.qi];
+const isLast = () => G.qi >= quiz.questions.length - 1;
+const ids = () => Object.keys(G.players);
+
+// ---------- 메시지 ----------
+function onMsg(m) {
+  if (!m || !m.pid) return;
+  if (G.ban.includes(m.pid)) return;
+  const p = G.players[m.pid];
+  if (m.t === "join") {
+    const name = String(m.name || "").trim().slice(0, 14) || "이름 없는 마법사";
+    if (!p) {
+      G.players[m.pid] = { name, score: 0, rank: 0, prevRank: 0, last: null, joined: Date.now() };
+      if (sound) beep(880, .08, "triangle", .08);
+    } else p.name = name;
+    save(); render(true); broadcast();
+  } else if (m.t === "ans") {
+    if (!p || G.phase !== "question" || m.qi !== G.qi || (m.rd != null && m.rd !== G.round) || G.ans[m.pid]) return;
+    const ms = Date.now() - G.startAt;
+    if (ms > qTime(Q()) * 1000 + 800 || !(m.c >= 0 && m.c < Q().choices.length)) return;
+    G.ans[m.pid] = { c: m.c };
+    save(); updateCount();
+    if (Object.keys(G.ans).length >= ids().length) setTimeout(() => G.phase === "question" && reveal(), 700);
+    else throttleBroadcast();
+  } else if (m.t === "hello") {
+    throttleBroadcast();
+  } else if (m.t === "need") {
+    sendImg(m.qi);
+  }
+}
+
+function sendImg(qi) {
+  const q = quiz.questions[qi];
+  if (!q || !q.thumb || Date.now() - (lastImgSent[qi] || 0) < 1500) return;
+  lastImgSent[qi] = Date.now();
+  net.send({ t: "img", rd: G.round, qi, d: q.thumb });
+}
+
+function stateMsg() {
+  const q = Q();
+  const m = { t: "s", pin: G.pin, rd: G.round, set: G.set, ph: G.phase, qi: G.qi, n: quiz.questions.length, ids: ids(), ban: G.ban, title: quiz.title };
+  if (G.phase === "intro") m.left = Math.max(0, G.introEnd - Date.now());
+  if (q && ["intro", "question", "reveal"].includes(G.phase)) m.q = { text: q.text, ch: q.choices, time: qTime(q), pts: q.points ?? 1, img: !!q.thumb };
+  if (G.phase === "question") { m.left = Math.max(0, G.startAt + qTime(q) * 1000 - Date.now()); m.ans = Object.keys(G.ans); }
+  if (G.phase === "reveal") m.rv = { c: q.answer, cnt: counts() };
+  { // 점수는 항상 보냄 (세트 넘어가도 휴대폰에 총점 표시)
+    m.sc = {};
+    for (const [id, p] of Object.entries(G.players)) m.sc[id] = [p.score, p.rank, p.last ? (p.last.ok ? 1 : p.last.ans ? 0 : -1) : -2, p.last ? p.last.gain : 0, 0];
+  }
+  if (G.phase === "board" || G.phase === "end") { m.top = sorted().slice(0, 5).map((p) => [p.name, p.score]); m.last = isLast(); }
+  return m;
+}
+const broadcast = () => net && net.send(stateMsg());
+let bt = 0;
+function throttleBroadcast() { if (bt) return; bt = setTimeout(() => { bt = 0; broadcast(); }, 350); }
+setInterval(broadcast, 2000);
+
+// ---------- 진행 ----------
+function counts() { const c = Q().choices.map(() => 0); for (const a of Object.values(G.ans)) c[a.c]++; return c; }
+function sorted() { return Object.values(G.players).sort((a, b) => b.score - a.score || a.joined - b.joined); }
+
+function startQuestion(i) {
+  G.qi = i; G.ans = {}; G.phase = "intro"; G.scored = false; G.introEnd = Date.now() + QZ.READ_S * 1000;
+  save(); render(); broadcast(); sendImg(i);
+  if ((Q().points ?? 1) === 2) { QZ.x2Splash(); if (sound) chime(true); }
+}
+function beginAnswering() {
+  G.phase = "question"; G.startAt = Date.now();
+  save(); render(); broadcast();
+}
+function reveal() {
+  if (G.phase !== "question") return;
+  const q = Q(), mult = q.points ?? 1;
+  const before = sorted(); before.forEach((p, i) => (p.prevRank = p.rank || i + 1));
+  for (const [id, p] of Object.entries(G.players)) {
+    const a = G.ans[id];
+    const ok = !!a && (mult === 0 || a.c === q.answer);
+    const gain = mult > 0 && ok ? PTS * mult : 0; // 맞히면 점수, 틀리면 0 (빠르기 무관)
+    p.score += gain;
+    p.last = { ok, ans: !!a, gain, c: a ? a.c : -1 };
+  }
+  let rank = 0, prev = null;
+  sorted().forEach((p, i) => { if (p.score !== prev) rank = i + 1; prev = p.score; p.rank = rank; });
+  G.phase = "reveal"; G.scored = true;
+  save(); render(); broadcast();
+  if (sound) chime(true);
+}
+function main() {
+  if (!G) return;
+  if (G.phase === "lobby") { if (!quiz.questions.length) return alert("문제가 없어요. 문제 편집에서 먼저 만들어 주세요."); startQuestion(0); }
+  else if (G.phase === "intro") beginAnswering();
+  else if (G.phase === "question") reveal();
+  else if (G.phase === "reveal") { G.phase = "board"; save(); render(); broadcast(); }
+  else if (G.phase === "board") { if (isLast()) { G.phase = "end"; save(); render(); broadcast(); confetti(); } else startQuestion(G.qi + 1); }
+}
+// 세트 바꾸기: PIN·참가자는 그대로, 점수는 세트마다 0점부터.
+// 지난 세트 결과는 G.hist에 남겨 두어 실수로 넘어가도 돌아오면 그대로 이어짐
+async function enterSet(n, restart) {
+  book = await QZ.loadBook(); // 문제 편집에서 고친 내용 반영
+  if (n === G.set && !restart) { quiz = book.sets[n]; if (G.phase === "lobby") render(); return setUrl(); }
+  G.hist = G.hist || {};
+  if (restart) delete G.hist[n];
+  else G.hist[G.set] = { phase: G.phase, qi: G.qi, sc: Object.fromEntries(Object.entries(G.players).map(([id, p]) => [id, [p.score, p.rank]])) };
+  G.set = n; quiz = book.sets[n];
+  G.round = (G.round || 1) + 1; G.phase = "lobby"; G.qi = -1; G.ans = {}; G.scored = false; lastImgSent = {};
+  const h = G.hist[n];
+  if (h && h.qi < quiz.questions.length) {
+    if (h.phase === "end") { G.phase = "end"; G.qi = h.qi; }
+    else if (h.phase === "board" || h.phase === "reveal") { G.phase = "board"; G.qi = h.qi; }
+    else if (h.qi > 0) { G.phase = "board"; G.qi = h.qi - 1; } // 풀던 문제는 순위 화면에서 다시 시작
+  }
+  for (const [id, p] of Object.entries(G.players)) {
+    const v = (h && h.sc[id]) || [0, 0];
+    Object.assign(p, { score: v[0], rank: v[1], prevRank: 0, last: null });
+  }
+  setUrl(); save(); render(); broadcast();
+}
+function switchSet(n) {
+  const busy = G.phase !== "lobby" && G.phase !== "end", same = n === G.set;
+  if (same && G.phase === "lobby") return;
+  if ((same || busy) && !confirm(same ? `세트 ${n}을(를) 처음부터 다시 할까요?\n(이 세트 점수만 0점이 돼요)` : `세트 ${G.set} 진행 중이에요. 세트 ${n}(으)로 바꿀까요?\n(돌아오면 이어서 할 수 있어요)`)) return;
+  return enterSet(n, same);
+}
+// 세트별 주소: host.html?set=3
+const wantSet = () => { const v = QZ.params.get("set"); return /^\d+$/.test(v || "") && +v < QZ.SETS ? +v : null; };
+function setUrl() { const u = new URL(location.href); u.searchParams.set("set", G.set); history.replaceState(null, "", u); }
+// 발표 화면(show/)에서 부르는 함수. 시작 준비가 끝난 뒤 차례대로 실행
+let markReady, queue = new Promise((ok) => (markReady = ok));
+window.goSet = (n) => (queue = queue.then(() => enterSet(n)));
+function renderSetbar() {
+  $("#setbar").innerHTML = Array.from({ length: QZ.SETS }, (_, i) =>
+    `<button type="button" data-set="${i}" class="${i === G.set ? "on" : ""}" title="${esc(book.sets[i].title)} · ${book.sets[i].questions.length}문제">세트 ${i}</button>`).join("");
+}
+$("#setbar").onclick = (e) => { const b = e.target.closest("[data-set]"); if (b) switchSet(+b.dataset.set); };
+function resetGame() {
+  if (!confirm("새 게임을 시작할까요? 지금 점수와 참가자 명단이 지워지고 PIN이 바뀌어요.")) return;
+  location.reload(localStorage.removeItem(SAVE));
+}
+
+// ---------- 화면 ----------
+const hatLine = (q) => String(q.hat || "").trim() || LINES.intro[Math.max(0, G.qi) % LINES.intro.length];
+const hatBox = (line, mood = "") => `<div class="say"><div class="hat-wrap">${hatSVG(mood)}</div><div class="bubble">${esc(line)}</div></div>`;
+function talk(ms = 2200) {
+  const el = $("#view"); el.classList.add("talking");
+  clearTimeout(talk.t); talk.t = setTimeout(() => el.classList.remove("talking"), ms);
+}
+function choicesHTML(q, rv) {
+  const cnt = rv ? counts() : null, total = cnt ? Math.max(1, ...cnt) : 1;
+  return `<div class="choices n${q.choices.length}">${q.choices.map((c, i) => `
+    <div class="ch c${i} ${rv && i === q.answer ? "right" : ""}">${icon(i)}<span>${esc(c)}</span>
+      ${rv ? `<span class="cnt">${i === q.answer ? '<span class="ok">✔</span> ' : ""}${cnt[i]}</span><i class="bar" data-w="${(cnt[i] / total) * 100}"></i>` : ""}</div>`).join("")}</div>`;
+}
+
+function render(soft) {
+  const v = $("#view");
+  renderSetbar();
+  $("#pinTop").textContent = G.pin;
+  $("#cntTop").textContent = ids().length;
+  $("#qnTop").textContent = G.qi < 0 ? "대기실" : G.phase === "end" ? "최종 결과" : `문제 ${G.qi + 1} / ${quiz.questions.length}`;
+  $("#editLink").classList.toggle("hidden", G.phase !== "lobby");
+  const main = $("#btnMain");
+  const label = { lobby: "시험 시작", intro: "보기 바로 공개", question: "바로 정답 공개", reveal: "순위 보기", board: isLast() ? "최종 결과" : "다음 문제", end: "새 게임" }[G.phase];
+  main.classList.toggle("hidden", G.phase === "end");
+  main.innerHTML = `${label}<span class="kbd">Space</span>`;
+  $("#hint").textContent = (G.phase === "lobby" && warn) || { lobby: "QR 또는 주소로 접속해 PIN을 넣으면 입학해요. 세트를 바꿔도 PIN은 그대로이고 점수는 세트마다 0점부터예요. 이름을 누르면 내보낼 수 있어요.", intro: "문제를 읽는 시간 (10초) — 끝나면 보기가 나오고 15초 동안 고릅니다.", question: "모두 답하거나 시간이 끝나면 정답이 자동으로 공개됩니다.", reveal: "", board: "", end: "" }[G.phase];
+
+  if (G.phase === "lobby") {
+    if (soft && $("#roster")) { $("#roster").innerHTML = rosterHTML(); return; }
+    const url = joinUrl();
+    v.innerHTML = `<div class="lobby">
+      <div><div class="bubble">어서 오세요, 마법사님들!<br>QR을 찍고 입학해 주세요. 제가 문제를 낼게요!</div>
+        <div class="hat-wrap">${hatSVG()}</div></div>
+      <div><h1 class="title-deco">${esc(quiz.title || `세트 ${G.set}`)}</h1><p class="sub">세트 ${G.set} · ${quiz.questions.length}문제</p>
+        <div class="join-card"><div id="qr"></div><div><div class="muted" style="color:#6b5434;font-weight:700">입학 PIN</div><div class="pin">${G.pin}</div>
+          <div class="url">${esc(url.replace(/^https?:\/\//, ""))}</div></div></div>
+        <div class="roster" id="roster">${rosterHTML()}</div></div></div>`;
+    try { new QRCode($("#qr"), { text: url, width: 200, height: 200, colorDark: "#2b1d0c", colorLight: "#f3e6c4", correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+    talk(2600);
+  } else if (G.phase === "intro") {
+    const q = Q();
+    const media = q.img ? `<img src="${q.img}" alt="">` : hatBox(hatLine(q), "think");
+    v.innerHTML = `<div class="qv readq ${q.img ? "hasimg" : ""}">
+      <div class="qtext">${esc(q.text)}</div>
+      <div class="mid">
+        <div class="side">${timerHTML(QZ.READ_S)}${(q.points ?? 1) === 2 ? '<span class="x2tag">점수 2배</span>' : ""}</div>
+        <div class="media">${media}</div>
+        <div class="stat">${q.img ? `<div class="bubble">${esc(hatLine(q))}</div>${hatSVG("think")}` : ""}<div class="soon">곧 보기가<br>나와요</div></div>
+      </div><div></div></div>`;
+    talk(2000);
+  } else if (G.phase === "question" || G.phase === "reveal") {
+    const q = Q(), rv = G.phase === "reveal";
+    const media = q.img ? `<img src="${q.img}" alt="">` : hatBox(hatLine(q));
+    const line = rv ? `정답은… “${q.choices[q.answer]}”! 맞히셨나요?` : "";
+    v.innerHTML = `<div class="qv ${rv ? "reveal" : ""} ${q.img ? "hasimg" : ""}">
+      <div class="qtext">${esc(q.text)}</div>
+      <div class="mid">
+        <div class="side">${rv ? "" : timerHTML(qTime(q))}
+          ${(q.points ?? 1) === 2 ? '<span class="x2tag">점수 2배</span>' : ""}</div>
+        <div class="media">${rv && !q.img ? hatBox(line, "happy") : media}</div>
+        <div class="stat">${q.img ? (rv ? `<div class="bubble">맞히셨나요?</div>${hatSVG("happy")}` : `<div class="bubble">${esc(hatLine(q))}</div>${hatSVG()}`) : ""}<b id="ansCnt">${Object.keys(G.ans).length}</b><span class="muted">/ ${ids().length} 답변</span></div>
+      </div>
+      ${choicesHTML(q, rv)}</div>`;
+    if (rv) { talk(2200); requestAnimationFrame(() => setTimeout(() => v.querySelectorAll(".bar").forEach((b) => (b.style.width = b.dataset.w + "%")), 60)); }
+  } else if (G.phase === "board") {
+    const top = sorted().slice(0, 5);
+    v.innerHTML = `<div class="board">
+      <div><h2 class="title-deco">${isLast() ? "최종 순위 발표 직전!" : "현재 순위"}</h2><div class="rank">${top.map((p, i) => {
+        const mv = p.prevRank && p.prevRank > p.rank ? `▲${p.prevRank - p.rank}` : "";
+        return `<div class="row" style="animation-delay:${(top.length - i) * .12}s">
+          <span class="no">${p.rank}</span><span class="nm">${esc(p.name)}</span><span class="pt">${p.score.toLocaleString()}</span><span class="mv">${mv}</span></div>`; }).join("") || '<p class="muted">아직 참가자가 없어요.</p>'}</div></div>
+      <div>${hatBox(pick(LINES.board))}</div></div>`;
+    talk();
+  } else if (G.phase === "end") {
+    const s = sorted();
+    const pod = (p, n) => p ? `<div class="pod p${n}"><div class="nm">${esc(p.name)}</div><div class="pt">${p.score.toLocaleString()}점</div><div class="blk">${n}</div></div>` : "";
+    v.innerHTML = `<div class="end"><h1 class="title-deco">최고의 마법사</h1>
+      <div class="podium">${pod(s[1], 2)}${pod(s[0], 1)}${pod(s[2], 3)}</div>
+      <div><p class="muted">${s.slice(3, 10).map((p) => `${p.rank}. ${esc(p.name)} ${p.score.toLocaleString()}`).join(" · ")}</p></div></div>`;
+  }
+}
+const timerHTML = (n) => `<div class="timer" id="timer"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fg" id="tfg" cx="60" cy="60" r="52" stroke-dasharray="326.7"/></svg><div class="num" id="tnum">${n}</div></div>`;
+function rosterHTML() {
+  return ids().map((id) => { const p = G.players[id];
+    return `<span class="tag" data-id="${id}">${esc(p.name)}</span>`; }).join("")
+    || '<span class="muted">아직 아무도 입학하지 않았어요…</span>';
+}
+function updateCount() { const el = $("#ansCnt"); if (el) el.textContent = Object.keys(G.ans).length; }
+function joinUrl() {
+  const u = new URL("./", location.href);
+  u.search = "?pin=" + G.pin + (net && net.local ? "&local" : "");
+  return u.href;
+}
+function confetti() {
+  const cols = ["#e4cc96", "#f0d9a0", "#a3262a", "#24508f", "#d6a62a", "#23704a"];
+  for (let i = 0; i < 120; i++) {
+    const s = document.createElement("i"); s.className = "spark";
+    s.style.cssText = `left:${Math.random() * 100}vw;background:${cols[i % cols.length]};animation-duration:${2.5 + Math.random() * 3}s;animation-delay:${Math.random() * 2}s`;
+    document.body.appendChild(s); setTimeout(() => s.remove(), 8000);
+  }
+}
+
+// 타이머 (화면 갱신)
+let lastSec = -1;
+function tick() {
+  requestAnimationFrame(tick);
+  if (!G) return;
+  if (G.phase !== "intro" && G.phase !== "question") return;
+  const reading = G.phase === "intro";
+  const T = (reading ? QZ.READ_S : qTime(Q())) * 1000, left = (reading ? G.introEnd : G.startAt + T) - Date.now();
+  const sec = Math.max(0, Math.ceil(left / 1000));
+  const fg = $("#tfg"); if (fg) fg.style.strokeDashoffset = 326.7 * (1 - Math.max(0, left) / T);
+  const n = $("#tnum"); if (n) n.textContent = sec;
+  $("#timer")?.classList.toggle("low", sec <= 5);
+  if (sec !== lastSec) { lastSec = sec; if (!reading && sound && sec <= 5 && sec > 0) beep(sec === 1 ? 990 : 760, .09, "square", .05); }
+  if (reading && left <= 0) beginAnswering();
+  else if (!reading && left <= -600) reveal();
+}
+
+// ---------- 버튼 ----------
+$("#btnMain").onclick = main;
+$("#btnReset").onclick = resetGame;
+$("#btnSound").onclick = (e) => { sound = !sound; e.currentTarget.textContent = sound ? "🔊" : "🔇"; };
+$("#btnFull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input,textarea")) return;
+  if (e.code === "Space" || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); main(); }
+});
+$("#view").addEventListener("click", (e) => {
+  const t = e.target.closest(".tag[data-id]"); if (!t || G.phase !== "lobby") return;
+  const p = G.players[t.dataset.id];
+  if (confirm(`"${p.name}" 님을 내보낼까요? (장난 이름 정리용)`)) { G.ban.push(t.dataset.id); delete G.players[t.dataset.id]; save(); render(true); broadcast(); }
+});
+
+// ---------- 시작 ----------
+(async () => {
+  await QZ.gate();
+  book = await QZ.loadBook();
+  try { G = JSON.parse(localStorage.getItem(SAVE)); } catch (e) {}
+  if (!G || !G.pin) G = newGame();
+  if (G.setv !== 2) { G.set = (+G.set || 0) + 1; G.setv = 2; } // 세트 0 추가 전 저장본: 같은 세트를 가리키게 번호 +1
+  G.set = Math.min(Math.max(+G.set || 0, 0), QZ.SETS - 1); G.round = G.round || 1;
+  quiz = book.sets[G.set];
+  if (G.qi >= quiz.questions.length) Object.assign(G, { phase: "lobby", qi: -1, ans: {}, scored: false });
+  if (!(await QZ.hasBook())) warn = "⚠ 이 브라우저에 문제가 아직 없어요. 오른쪽 '문제 편집'에서 문제 파일을 불러와 주세요.";
+  if (wantSet() != null) await enterSet(wantSet());
+  setUrl();
+  net = QZ.net(G.pin, "host", onMsg, (st) => {
+    $("#dot").classList.toggle("ok", st === "ok");
+    $("#netTxt").textContent = st === "ok" ? (net && net.local ? "연습 모드" : "연결됨") : st === "lost" ? "연결 끊김·재시도" : "연결 중";
+    $("#netTxt").parentElement.title = net && net.local ? "연습 모드: 이 브라우저의 탭끼리만 연결돼요. 휴대폰으로 참여하려면 qz-common.js에 Supabase 주소를 넣으세요." : "";
+    if (net && net.local && !QZ.params.has("local")) { warn = "⚠ 클라우드 연결이 설정되지 않아 연습 모드예요(이 브라우저 탭끼리만). 휴대폰 참여는 README.md의 Supabase 설정 후 가능합니다."; render(true); }
+    if (st === "ok") broadcast();
+  });
+  render(); requestAnimationFrame(tick); markReady();
+})();
+</script>
+</body>
+</html>

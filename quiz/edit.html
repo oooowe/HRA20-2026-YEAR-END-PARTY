@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마법 모자의 시험 · 문제 편집</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="qz.css?v=14">
+<style>
+  body { min-height: 100vh; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px; background: rgba(18,32,62,.88); border-bottom: 1px solid rgba(255,216,119,.45); position: sticky; top: 0; z-index: 5; }
+  .top h1 { font-size: 20px; flex: 1; min-width: 200px; }
+  .top .btn { padding: 9px 16px; font-size: 14px; text-decoration: none; }
+  .saved { font-size: 13px; color: var(--muted); min-width: 70px; }
+  .wrap { display: grid; grid-template-columns: 320px 1fr; gap: 24px; padding: 24px; max-width: 1300px; margin: 0 auto; }
+  .list { display: grid; gap: 8px; align-content: start; }
+  .list .title-in { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(228,204,150,.4); background: rgba(243,230,196,.08); font-weight: 700; margin-bottom: 6px; }
+  .item { display: grid; grid-template-columns: 30px 48px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(243,230,196,.07);
+    border: 1px solid transparent; cursor: pointer; }
+  .item.on { border-color: var(--gold); background: rgba(228,204,150,.18); }
+  .item .n { font-family: var(--serif); color: var(--gold); text-align: center; }
+  .item .th { width: 48px; height: 36px; border-radius: 6px; background: rgba(0,0,0,.4) center/cover; display: grid; place-items: center; font-size: 18px; }
+  .item .t { font-size: 14px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .item .mv { display: grid; gap: 2px; }
+  .item .mv button { border: 0; background: none; color: var(--muted); font-size: 11px; padding: 0 4px; }
+  .item .mv button:hover { color: var(--gold); }
+  .form { background: var(--parch); color: var(--parch-ink); border-radius: 18px; padding: 26px; display: grid; gap: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 0 50px rgba(120,80,30,.22); align-content: start; }
+  .form h2 { margin: 0; font-family: var(--deco); color: #5b1a1e; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .form h2 .sp { flex: 1; }
+  .form h2 .btn { font-family: var(--kr); font-size: 14px; padding: 8px 14px; }
+  .form label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+  .form textarea, .form input[type=text], .form select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #b8954f; background: #fffaf0; color: #2b1d0c; font-size: 17px; }
+  .form textarea { min-height: 84px; resize: vertical; }
+  .row3 { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; }
+  .drop { border: 2px dashed #b8954f; border-radius: 14px; padding: 16px; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; background: rgba(255,255,255,.35); }
+  .drop.over { background: rgba(228,204,150,.6); }
+  .drop img { max-height: 160px; max-width: 260px; border-radius: 8px; display: block; }
+  .drop .ph { width: 200px; height: 120px; border-radius: 8px; background: rgba(0,0,0,.08); display: grid; place-items: center; font-size: 40px; }
+  .drop .act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .drop .btn { padding: 8px 16px; font-size: 14px; }
+  .chs { display: grid; gap: 10px; }
+  .chrow { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 10px; align-items: center; }
+  .chrow .sw { width: 44px; height: 44px; border-radius: 10px; background: var(--c); color: #fff; display: grid; place-items: center; }
+  .chrow .sw .cicon { width: 24px; height: 24px; }
+  .chrow input[type=text] { font-size: 17px; }
+  .chrow .right { display: flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; cursor: pointer; padding: 8px 12px; border-radius: 999px; border: 1px solid #b8954f; }
+  .chrow .right:has(input:checked) { background: #2f8a4f; color: #fff; border-color: #2f8a4f; }
+  .chrow .del { border: 0; background: none; color: #8b5a2b; font-size: 20px; }
+  .small { font-size: 13px; color: #6b5434; font-weight: 400; }
+  .btnline { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn.ghost { background: transparent; color: #5b1a1e; border-color: #b8954f; }
+  .btn.danger { color: #ffb4a8; }
+  .form .btn.danger { background: transparent; color: #9b2c2c; border-color: #c98a80; }
+  .sets { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 8px; }
+  .setmove { display: flex; gap: 6px; margin-bottom: 12px; }
+  .setmove button { flex: 1; padding: 7px 4px; border-radius: 10px; border: 1px dashed rgba(228,204,150,.45); background: none; color: var(--muted); font-size: 13px; }
+  .setmove button:hover:not(:disabled) { color: var(--gold); border-color: var(--gold); }
+  .setmove button:disabled { opacity: .35; cursor: default; }
+  .sets button { padding: 10px 4px; border-radius: 10px; border: 1px solid rgba(228,204,150,.4); background: rgba(243,230,196,.06); color: var(--gold); font-weight: 700; font-size: 14px; line-height: 1.2; }
+  .sets button small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .sets button.on { background: var(--gold); color: #2b1d0c; border-color: var(--gold); }
+  .sets button.on small { color: #4a3618; }
+  .tip { font-size: 13px; color: var(--muted); line-height: 1.6; margin-top: 10px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } .row3 { grid-template-columns: 1fr 1fr; } .row3 label:last-child { grid-column: 1 / -1; } .drop { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="stage-bg"></div>
+<header class="top">
+  <h1 class="title-deco">✎ 문제 편집</h1>
+  <span class="saved" id="saved"></span>
+  <button class="btn" id="exp">⤓ 파일로 내보내기</button>
+  <label class="btn" style="cursor:pointer">⤒ 파일 불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label>
+  <button class="btn danger" id="resetAll">이 세트 비우기</button>
+  <a class="btn gold" href="host.html">▶ 진행 화면</a>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="sets" id="sets"></div>
+    <div class="setmove"><button type="button" id="setPrev">◀ 이 세트를 앞으로</button><button type="button" id="setNext">이 세트를 뒤로 ▶</button></div>
+    <div class="list" id="list"></div>
+    <div class="btnline" style="margin-top:12px"><button class="btn gold" id="add">+ 새 문제</button></div>
+    <p class="tip">⏱ 모든 문제: 문제만 <b>10초</b> 보여준 뒤 → 보기 고르기 <b>15초</b>.<br>문제는 <b>이 노트북 브라우저</b>에 자동 저장돼요. 행사 당일 다른 노트북으로 진행한다면 <b>파일로 내보내기</b> → 그 노트북에서 <b>파일 불러오기</b> 하세요.<br>사진은 자동으로 줄여서 저장돼요 (큰 화면용 + 휴대폰 전송용).</p>
+  </aside>
+  <section class="form" id="form"></section>
+</div>
+
+<script src="sample.js?v=6"></script>
+<script src="qz-common.js?v=15"></script>
+<script>
+const { $, esc, icon } = QZ;
+let book, quiz, curSet = +(localStorage.getItem("qz-edit-set") || 0) || 0, cur = 0, saveT;
+function useSet(i) { curSet = i; quiz = book.sets[i]; cur = 0; localStorage.setItem("qz-edit-set", i); }
+
+function blank() { return { text: "", choices: ["", "", "", ""], answer: 0, time: 20, points: 1, hat: "" }; }
+function save() {
+  $("#saved").textContent = "저장 중…";
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    try { await QZ.saveBook(book); $("#saved").textContent = "✔ 저장됨"; }
+    catch (e) { $("#saved").textContent = "⚠ 저장 실패"; alert("저장하지 못했어요: " + e.message); }
+  }, 300);
+}
+
+function renderSets() {
+  $("#sets").innerHTML = book.sets.map((s, i) => `<button type="button" data-set="${i}" class="${i === curSet ? "on" : ""}">세트 ${i}<small>${s.questions.length}문제</small></button>`).join("");
+}
+function renderList() {
+  $("#list").innerHTML = `<input class="title-in" id="qTitle" value="${esc(quiz.title)}" placeholder="세트 ${curSet} 제목 (예: 홍길동 교수님)">` +
+    quiz.questions.map((q, i) => `<div class="item ${i === cur ? "on" : ""}" data-i="${i}">
+      <span class="n">${i + 1}</span><span class="th" style="${q.thumb ? `background-image:url(${q.thumb})` : ""}">${q.thumb ? "" : "📜"}</span>
+      <span class="t">${esc(q.text) || '<i style="opacity:.6">(빈 문제)</i>'}</span>
+      <span class="mv"><button data-mv="-1" title="위로">▲</button><button data-mv="1" title="아래로">▼</button></span></div>`).join("");
+  $("#qTitle").oninput = (e) => { quiz.title = e.target.value; save(); };
+}
+
+function renderForm() {
+  const q = quiz.questions[cur];
+  if (!q) { $("#form").innerHTML = `<h2>문제가 없어요</h2><p>왼쪽 아래 <b>+ 새 문제</b>를 눌러 만들어 주세요.</p>`; return; }
+  $("#form").innerHTML = `
+    <h2>문제 ${cur + 1}<span class="sp"></span><button class="btn ghost" id="dup">복제</button><button class="btn danger" id="del">삭제</button></h2>
+    <label>문제<textarea id="fText" placeholder="예: 이 사진 속 마법사는 누구일까요?">${esc(q.text)}</textarea></label>
+    <div><div style="font-weight:700;font-size:14px;margin-bottom:6px">사진 <span class="small">(선택 · 끌어다 놓기 / 붙여넣기 Ctrl+V 도 돼요)</span></div>
+      <div class="drop" id="drop">${q.img ? `<img src="${q.img}" alt="">` : '<div class="ph">🖼</div>'}
+        <div class="act"><label class="btn" style="cursor:pointer;display:inline-block">사진 고르기<input type="file" id="fImg" accept="image/*" hidden></label>
+          ${q.img ? '<button class="btn ghost" id="rmImg">사진 빼기</button>' : ""}<span class="small" id="imgMsg"></span></div></div></div>
+    <div><div style="font-weight:700;font-size:14px;margin-bottom:6px">보기 <span class="small">(2~4개 · 정답 하나를 골라주세요)</span></div>
+      <div class="chs">${q.choices.map((c, i) => `<div class="chrow c${i}"><span class="sw">${icon(i)}</span>
+        <input type="text" data-ch="${i}" value="${esc(c)}" placeholder="보기 ${i + 1}">
+        <label class="right"><input type="radio" name="ans" value="${i}" ${q.answer === i ? "checked" : ""}> 정답</label>
+        ${q.choices.length > 2 ? `<button class="del" data-rm="${i}" title="이 보기 빼기">✕</button>` : "<span></span>"}</div>`).join("")}</div>
+      ${q.choices.length < 4 ? '<button class="btn ghost" id="addCh" style="margin-top:10px">+ 보기 추가</button>' : ""}</div>
+    <div class="row3">
+      <label>점수<select id="fPts"><option value="1" ${q.points === 1 ? "selected" : ""}>기본</option><option value="2" ${q.points === 2 ? "selected" : ""}>두 배</option><option value="0" ${q.points === 0 ? "selected" : ""}>점수 없음 (설문)</option></select></label>
+      <label>마법 모자 한마디 <span class="small">(비우면 무작위)</span><input type="text" id="fHat" value="${esc(q.hat || "")}" placeholder="예: 어릴 적 얼굴이 보여요~"></label>
+    </div>`;
+
+  const f = $("#form");
+  $("#fText").oninput = (e) => { q.text = e.target.value; save(); updateItem(); };
+  $("#fHat").oninput = (e) => { q.hat = e.target.value; save(); };
+  $("#fPts").onchange = (e) => { q.points = +e.target.value; save(); };
+  f.querySelectorAll("[data-ch]").forEach((el) => (el.oninput = () => { q.choices[+el.dataset.ch] = el.value; save(); }));
+  f.querySelectorAll("input[name=ans]").forEach((el) => (el.onchange = () => { q.answer = +el.value; save(); }));
+  f.querySelectorAll("[data-rm]").forEach((el) => (el.onclick = () => {
+    const i = +el.dataset.rm; q.choices.splice(i, 1);
+    if (q.answer === i) q.answer = 0; else if (q.answer > i) q.answer--;
+    save(); renderForm();
+  }));
+  $("#addCh") && ($("#addCh").onclick = () => { q.choices.push(""); save(); renderForm(); });
+  $("#del").onclick = () => { if (!confirm(`문제 ${cur + 1}을(를) 지울까요?`)) return; quiz.questions.splice(cur, 1); cur = Math.max(0, cur - 1); save(); renderAll(); };
+  $("#dup").onclick = () => { quiz.questions.splice(cur + 1, 0, structuredClone(q)); cur++; save(); renderAll(); };
+  $("#fImg").onchange = (e) => e.target.files[0] && setImg(e.target.files[0]);
+  $("#rmImg") && ($("#rmImg").onclick = () => { delete q.img; delete q.thumb; save(); renderAll(); });
+  const drop = $("#drop");
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); const fl = e.dataTransfer.files[0]; if (fl && fl.type.startsWith("image/")) setImg(fl); };
+}
+async function setImg(file) {
+  const q = quiz.questions[cur];
+  $("#imgMsg").textContent = "사진 줄이는 중…";
+  try { Object.assign(q, await QZ.makeImages(file)); save(); renderAll(); }
+  catch (e) { $("#imgMsg").textContent = "이 사진은 열 수 없어요 (JPG·PNG 권장, 아이폰 HEIC는 변환 후)"; }
+}
+function updateItem() {
+  const t = $(`.item[data-i="${cur}"] .t`); if (t) t.textContent = quiz.questions[cur].text || "(빈 문제)";
+}
+function renderAll() { $("#setPrev").disabled = curSet === 0; $("#setNext").disabled = curSet === book.sets.length - 1; renderSets(); renderList(); renderForm(); }
+$("#sets").onclick = (e) => { const b = e.target.closest("[data-set]"); if (!b) return; useSet(+b.dataset.set); renderAll(); };
+function moveSet(d) {
+  const j = curSet + d; if (j < 0 || j >= book.sets.length) return;
+  QZ.swapSets(book, curSet, j); useSet(j); save(); renderAll();
+}
+$("#setPrev").onclick = () => moveSet(-1);
+$("#setNext").onclick = () => moveSet(1);
+
+$("#list").onclick = (e) => {
+  const it = e.target.closest(".item"); if (!it) return;
+  const i = +it.dataset.i, mv = e.target.closest("[data-mv]");
+  if (mv) {
+    const j = i + +mv.dataset.mv; if (j < 0 || j >= quiz.questions.length) return;
+    [quiz.questions[i], quiz.questions[j]] = [quiz.questions[j], quiz.questions[i]];
+    if (cur === i) cur = j; else if (cur === j) cur = i;
+    save(); return renderAll();
+  }
+  cur = i; renderAll();
+};
+$("#add").onclick = () => { quiz.questions.push(blank()); cur = quiz.questions.length - 1; save(); renderAll(); $("#fText").focus(); };
+document.addEventListener("paste", (e) => {
+  const fl = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith("image/"));
+  if (fl && quiz.questions[cur]) { e.preventDefault(); setImg(fl); }
+});
+$("#exp").onclick = () => {
+  const blob = new Blob([JSON.stringify(book)], { type: "application/json" }); // 세트 1~5 전부
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `마법퀴즈_${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("#imp").onchange = async (e) => {
+  const fl = e.target.files[0]; if (!fl) return;
+  try {
+    const d = JSON.parse(await fl.text());
+    if (Array.isArray(d.sets)) {
+      if (!confirm(`세트 1~5 전체(${d.sets.map((s) => (s.questions || []).length).join("·")}문제)로 지금 문제를 모두 바꿀까요?`)) return;
+      book = QZ.toBook(d);
+    } else if (Array.isArray(d.questions)) {
+      if (!confirm(`"${d.title || "퀴즈"}" (${d.questions.length}문제)를 세트 ${curSet}에 넣을까요? (세트 ${curSet}의 지금 문제는 바뀌어요)`)) return;
+      book.sets[curSet] = { title: d.title || `세트 ${curSet}`, questions: d.questions };
+    } else throw new Error("형식이 달라요");
+    useSet(curSet); save(); renderAll();
+  } catch (err) { alert("불러오지 못했어요: " + err.message); }
+  e.target.value = "";
+};
+$("#resetAll").onclick = () => { if (!confirm(`세트 ${curSet}의 문제를 모두 지울까요? (다른 세트는 그대로)`)) return; quiz.questions = []; cur = 0; save(); renderAll(); };
+
+(async () => { await QZ.gate(); book = await QZ.loadBook(); useSet(Math.min(curSet, QZ.SETS - 1)); renderAll(); $("#saved").textContent = ""; })();
+</script>
+</body>
+</html>

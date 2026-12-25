@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HRA 마법사의 밤</title>
+<style>
+html,body{margin:0;height:100%;background:#050302;overflow:hidden}
+#stage>*{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+#stage>.on{opacity:1;visibility:visible;transition:opacity .7s}
+#stage img,#stage video{object-fit:contain}
+#stage video{background:#000}
+/* 화살표는 안 보일 때도 그 자리를 누르면 넘어감 */
+.nav,#full{position:fixed;z-index:9;border:1px solid #d9b45f;background:#140c06cc;color:#f6dc94;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .25s}
+.nav{pointer-events:auto;top:50%;width:44px;height:44px;margin-top:-22px;padding:0;border-radius:50%}
+.nav svg{display:block;margin:auto;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#next{right:10px}#prev{left:10px}
+#full{right:18px;bottom:18px;padding:10px 16px;border-radius:4px;font:15px/1.2 sans-serif}
+.show{opacity:.92!important;pointer-events:auto!important}
+.idle{cursor:none}
+</style>
+</head>
+<body>
+<main id="stage"></main>
+<button class="nav" id="prev" type="button" aria-label="이전 화면"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<button class="nav" id="next" type="button" aria-label="다음 화면"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+<button id="full" type="button">전체 화면</button>
+<script>
+// ===== 화면 구성 =====
+// 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
+// 마무리 영상이 오면 show/ 폴더에 넣고 아래에 30: { video: "closing.mp4" } 를 추가하세요.
+const TOTAL = 32;
+const SPECIAL = {
+  4: { video: "opening.mp4" },
+  5: { page: "../feast.html" },
+  7: { set: 0 }, 8: { set: 1 }, 10: { set: 2 }, 13: { set: 3 }, 16: { set: 4 }, 19: { set: 5 }, 22: { set: 6 },
+};
+
+const $ = (id) => document.getElementById(id), stage = $("stage"), els = {};
+let cur = 0, quiz = null, idle;
+const spec = (n) => SPECIAL[n] || {};
+const add = (tag, props) => { const e = Object.assign(document.createElement(tag), props); stage.append(e); return e; };
+
+function img(n) {
+  if (n < 1 || n > TOTAL || spec(n).video || spec(n).set != null) return null;
+  return els[n] || (els[n] = add("img", { alt: "", src: `slides/${String(n).padStart(2, "0")}.jpg` }));
+}
+function video(n) {
+  return els[n] || (els[n] = add("video", { src: spec(n).video, preload: "auto", playsInline: true,
+    onclick() { this.paused ? this.play() : this.pause(); } }));
+}
+// 안에 띄운 화면 위에서도 마우스와 전체 화면이 똑같이 동작하게 연결
+function hook(f) {
+  f.addEventListener("load", () => {
+    const w = f.contentWindow, d = f.contentDocument;
+    const x = (e) => e.clientX * (f === quiz ? zoom() : 1);
+    w.addEventListener("pointermove", (e) => moved(x(e)));
+    w.addEventListener("pointerdown", (e) => moved(x(e)));
+    const grab = (e) => { e.stopImmediatePropagation(); e.preventDefault(); full(); };
+    w.addEventListener("keydown", (e) => { if (e.code === "KeyF" && !e.target.closest?.("input,textarea")) grab(e); }, true);
+    w.addEventListener("click", (e) => { if (e.target.closest?.("#btnFull,#full")) grab(e); }, true);
+    if (f !== quiz) w.addEventListener("dblclick", grab, true);
+    const own = d.getElementById("full"); if (own) own.style.display = "none";
+    const edit = d.getElementById("editLink"); if (edit) edit.target = "_blank";
+    if (f.classList.contains("on")) w.focus();
+  });
+}
+// 퀴즈는 넓은 화면 기준이라 폭이 좁으면 오른쪽이 잘림 → 넓게 그린 뒤 화면에 맞게 줄임
+const zoom = () => Math.min(1, innerWidth / 1800);
+function fit() { const z = zoom(); if (quiz) quiz.style.cssText = `width:${100 / z}%;height:${100 / z}%;right:auto;bottom:auto;transform:scale(${z});transform-origin:0 0`; }
+addEventListener("resize", fit);
+// 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
+function openQuiz(set) {
+  if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set); else quiz.src = "../quiz/host.html?set=" + set; return; }
+  quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
+  quiz.src = "../quiz/host.html?set=" + set;
+}
+
+function go(n) {
+  n = Math.min(TOTAL, Math.max(1, n)); if (n === cur) return;
+  const old = cur, s = spec(n); cur = n;
+  history.replaceState(null, "", "#" + n);
+  if (els[old] && spec(old).video) els[old].pause();
+  if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); setTimeout(() => p.remove(), 800); }
+  let on = [];
+  if (s.set != null) { openQuiz(s.set); on = [quiz]; }
+  else if (s.video) { const v = video(n); v.currentTime = 0; v.play().catch(() => {}); on = [v]; } // 막히면 화면을 한 번 누르면 재생
+  else on = [img(n)];
+  if (s.page) {
+    const p = els.page = add("iframe", { title: "만찬" }); hook(p);
+    p.addEventListener("load", () => { if (els.page === p) p.classList.add("on"); });
+    p.src = s.page;
+  }
+  for (const e of stage.children) e.classList.toggle("on", on.includes(e));
+  document.activeElement?.blur();
+  if (s.set != null) quiz.contentWindow.focus(); else window.focus();
+  // 다음 화면 미리 받아 두기
+  for (const k of [n + 1, n + 2, n - 1]) if (k >= 1 && k <= TOTAL) spec(k).video ? video(k) : img(k);
+  if (!quiz && spec(n + 1).set != null) openQuiz(spec(n + 1).set);
+  moved(-1);
+}
+
+// 마우스를 화면 끝으로 가져갈 때만 화살표가 나타남
+function moved(x) {
+  const w = innerWidth, inQuiz = spec(cur).set != null;
+  $("next").classList.toggle("show", x > w * .92 && cur < TOTAL);
+  $("prev").classList.toggle("show", x >= 0 && x < w * .08 && cur > 1);
+  $("full").classList.toggle("show", x >= 0 && !inQuiz && !document.fullscreenElement);
+  document.body.classList.remove("idle"); clearTimeout(idle);
+  idle = setTimeout(() => { document.querySelectorAll(".show").forEach((e) => e.classList.remove("show")); document.body.classList.add("idle"); }, 2500);
+}
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+addEventListener("pointermove", (e) => moved(e.clientX));
+addEventListener("pointerdown", (e) => moved(e.clientX));
+$("next").onclick = () => go(cur + 1);
+$("prev").onclick = () => go(cur - 1);
+$("full").onclick = full;
+addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); });
+addEventListener("hashchange", () => go(+location.hash.slice(1) || 1));
+const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
+document.addEventListener("visibilitychange", awake); awake();
+
+go(+location.hash.slice(1) || 1);
+// 현장 인터넷이 느려도 끊기지 않게 나머지 그림과 영상을 차례로 받아 둠
+addEventListener("load", async () => {
+  for (let n = 1; n <= TOTAL; n++) {
+    const e = spec(n).video ? video(n) : img(n);
+    if (e?.tagName === "IMG" && !e.complete) await new Promise((ok) => (e.onload = e.onerror = ok));
+  }
+});
+</script>
+</body>
+</html>
