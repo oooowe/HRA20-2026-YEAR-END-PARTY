@@ -20,6 +20,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 #next{right:10px}#prev{left:10px}
 #full{right:18px;bottom:18px;padding:10px 16px;border-radius:4px;font:15px/1.2 sans-serif}
 .show{opacity:.92!important;pointer-events:auto!important}
+.stay{opacity:.92!important} /* 퀴즈가 끝나면 다음 화살표를 계속 보여 줌 */
 .idle{cursor:none}
 </style>
 </head>
@@ -83,7 +84,7 @@ function fit() { const z = zoom(); if (quiz) quiz.style.cssText = `width:${100 /
 addEventListener("resize", fit);
 // 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
 function openQuiz({ set, name = "" }) {
-  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}`;
+  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=17`;
   if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set, name); else quiz.src = url; return; }
   quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
   quiz.src = url;
@@ -116,7 +117,7 @@ function go(n) {
   // 다음 화면 미리 받아 두기
   for (const k of [n + 1, n + 2, n - 1]) if (k >= 1 && k <= TOTAL) spec(k).video ? video(k) : img(k)?.decode().catch(() => {});
   if (!quiz && spec(n + 1).set != null) openQuiz(spec(n + 1));
-  moved(-1);
+  moved(-1); markEnd();
 }
 
 // 마우스를 화면 끝으로 가져갈 때만 화살표가 나타남
@@ -139,6 +140,11 @@ function next(byKey) {
   if (v && byKey && !v.ended) { if (v.paused) v.play().catch(() => {}); return; } // 재생 중에는 키를 잘못 눌러도 끊기지 않음
   go(cur + 1);
 }
+// 퀴즈 화면이 부르는 함수: 끝났을 때 "다음 화면" 버튼과 계속 보이는 화살표
+let phase = "";
+const markEnd = () => $("next").classList.toggle("stay", spec(cur).set != null && phase === "end");
+window.deckNext = () => { if (spec(cur).set != null) next(); };
+window.quizPhase = (p) => { phase = p; markEnd(); };
 // 방향키·스페이스 (퀴즈 화면에서는 퀴즈가 받음)
 function keys(e) {
   const fwd = ["ArrowRight", "ArrowDown", "Space", "PageDown"].includes(e.code), back = ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.code);

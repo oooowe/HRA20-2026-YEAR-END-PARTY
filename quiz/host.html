@@ -369,6 +369,7 @@ function choicesHTML(q, rv) {
       ${rv ? `<span class="cnt">${i === q.answer ? '<span class="ok">✔</span> ' : ""}${cnt[i]}</span><i class="bar" data-w="${(cnt[i] / total) * 100}"></i>` : ""}</div>`).join("")}</div>`;
 }
 
+const deck = (() => { try { return parent !== window && parent.deckNext ? parent : null; } catch (e) { return null; } })();
 function render(soft) {
   const v = $("#view");
   renderSetbar();
@@ -378,8 +379,10 @@ function render(soft) {
   $("#editLink").classList.toggle("hidden", G.phase !== "lobby");
   const main = $("#btnMain");
   const label = { lobby: "시험 시작", intro: "보기 바로 공개", question: "바로 정답 공개", reveal: "순위 보기", board: isLast() ? "최종 결과" : "다음 문제", end: "새 게임" }[G.phase];
-  main.classList.toggle("hidden", G.phase === "end");
-  main.innerHTML = `${label}<span class="kbd">Space</span>`;
+  const over = G.phase === "end"; // 끝나면 같은 자리 버튼이 발표 화면의 "다음 화면"으로 바뀜 (혼자 열었을 때는 숨김)
+  main.classList.toggle("hidden", over && !deck);
+  main.innerHTML = over ? "다음 화면 ›" : `${label}<span class="kbd">Space</span>`;
+  deck?.quizPhase(G.phase);
   $("#hint").textContent = (G.phase === "lobby" && warn) || { lobby: "QR 또는 주소로 접속해 PIN을 넣으면 입학해요. 위에서 세트를 바꾸면 참가자는 그대로지만 점수는 0점부터 새로 시작해요. 이름을 누르면 내보낼 수 있어요.", intro: "문제를 읽는 시간 (10초) — 끝나면 보기가 나오고 15초 동안 고릅니다.", question: "모두 답하거나 시간이 끝나면 정답이 자동으로 공개됩니다.", reveal: "", board: "", end: "" }[G.phase];
 
   if (G.phase === "lobby") {
@@ -477,7 +480,7 @@ function tick() {
 }
 
 // ---------- 버튼 ----------
-$("#btnMain").onclick = main;
+$("#btnMain").onclick = () => (G && G.phase === "end" ? deck?.deckNext() : main());
 $("#btnReset").onclick = resetGame;
 $("#btnSound").onclick = (e) => { sound = !sound; e.currentTarget.textContent = sound ? "🔊" : "🔇"; };
 $("#btnFull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
