@@ -20,6 +20,17 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 #next{right:10px}#prev{left:10px}
 #full{right:18px;bottom:18px;padding:10px 16px;border-radius:4px;font:15px/1.2 sans-serif}
 #bgm{position:fixed;z-index:9;left:18px;bottom:18px;display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px solid #d9b45f;border-radius:4px;background:#140c06e6;color:#f6dc94;font:15px/1.3 sans-serif;opacity:0;pointer-events:none;transition:opacity .25s}
+#ready{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:#050302b8;color:#f3e3b8;font:18px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#ready.on{display:grid}
+#ready>div{width:min(440px,88vw);padding:30px 34px;border:1px solid #d9b45f;border-radius:8px;background:#140c06f2;text-align:center}
+#ready h1{margin:0 0 16px;font-size:24px;color:#f6dc94}
+#ready p{display:flex;justify-content:space-between;gap:18px;margin:8px 0;text-align:right}
+#ready p b{flex:none;font-weight:400}
+#ready .ok{color:#9fe0a0}#ready .no{color:#ffb09a}
+#ready button{margin-top:18px;padding:12px 30px;border:1px solid #d9b45f;border-radius:6px;background:#e2b659;color:#2b1c08;font:700 19px/1.2 inherit;font-family:inherit;cursor:pointer}
+#ready button:disabled{opacity:.5;cursor:default}
+#ready #retry{background:none;color:#f6dc94;margin-right:10px}
+#tap{position:fixed;left:50%;bottom:7vh;z-index:8;transform:translateX(-50%);padding:10px 22px;border-radius:30px;background:#140c06e6;border:1px solid #d9b45f;color:#f6dc94;font:18px/1.3 "Malgun Gothic",sans-serif;pointer-events:none}
 #bgm label{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #bgm input[type=range]{width:120px;accent-color:#e2b659}
 #bgm span{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -33,8 +44,10 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button class="nav" id="prev" type="button" aria-label="이전 화면"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
 <button class="nav" id="next" type="button" aria-label="다음 화면"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 <button id="full" type="button">전체 화면</button>
+<div id="tap" hidden>♪ 화면을 한 번 클릭하면 노래가 나와요</div>
+<div id="ready"><div><h1>발표 준비</h1><p><b>퀴즈 문제</b><span id="rQuiz"></span></p><p><b>배경 노래</b><span id="rSong"></span></p><button id="retry" type="button" hidden>다시 받기</button><button id="start" type="button">발표 시작</button></div></div>
 <div id="bgm"><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
-<script src="bgm.js?v=4"></script>
+<script src="bgm.js?v=5"></script>
 <script>
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
@@ -188,6 +201,7 @@ window.deckNext = () => { if (spec(cur).set != null) next(); };
 window.quizPhase = (p) => { phase = p; markEnd(); };
 // 방향키·스페이스 (퀴즈 화면에서는 퀴즈가 받음)
 function keys(e) {
+  if ($("ready").classList.contains("on")) return; // 준비 창이 떠 있을 때는 넘어가지 않음
   const fwd = ["ArrowRight", "ArrowDown", "Space", "PageDown"].includes(e.code), back = ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.code);
   if (!fwd && !back) return;
   e.preventDefault(); if (e.repeat) return;
@@ -199,8 +213,38 @@ $("next").onclick = () => next();
 $("prev").onclick = () => go(cur - 1);
 $("full").onclick = full;
 addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); else keys(e); });
-// 전용 링크 #k=열쇠 로 열면 잠긴 배경 노래를 풀고, 주소에서 열쇠는 바로 지움
-function takeKey() { const m = location.hash.match(/^#k=([\w-]+)$/); if (!m) return false; history.replaceState(null, "", location.pathname); BGM.unlock(m[1], (t) => { bgmText("♪ " + t); moved(0); }); return true; }
+// ===== 전용 링크 #k=열쇠 =====
+// 잠긴 노래와 퀴즈 문제를 풀어 이 브라우저에 저장. 다 끝날 때까지만 열쇠를 기억해 두어 중간에 새로고침해도 이어서 받음
+const QUIZ_VER = "1225"; // quiz.bin 을 바꾸면 이 값도 바꿀 것 (한 번 넣은 뒤 직접 고친 문제는 덮어쓰지 않음)
+const kv = (mode, f) => new Promise((ok, no) => { const r = indexedDB.open("hra-magic-quiz", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onerror = () => no(r.error);
+  r.onsuccess = () => { const t = r.result.transaction("kv", mode), q = f(t.objectStore("kv")); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => no(t.error); }; });
+async function loadQuiz(key, say) {
+  const old = await kv("readonly", (s) => s.get("quiz"));
+  if (old && localStorage.getItem("quiz-ver") === QUIZ_VER) return "준비됨";
+  const book = JSON.parse(new TextDecoder().decode(await openLocked("quiz.bin", key, say)));
+  if (old) await kv("readwrite", (s) => s.put(old, "quiz-backup")); // 전에 있던 문제는 따로 보관
+  await kv("readwrite", (s) => s.put(book, "quiz")); localStorage.setItem("quiz-ver", QUIZ_VER);
+  if (quiz) quiz.contentWindow.location.reload();
+  return "준비됨";
+}
+let setting = false;
+async function setup(key) {
+  if (setting) return; setting = true;
+  $("ready").classList.add("on"); $("start").disabled = true; $("retry").hidden = true; $("start").textContent = "준비하는 중…";
+  const why = (e) => (["OperationError", "DataError", "InvalidCharacterError"].includes(e.name) ? "링크가 맞지 않아요. 주소를 끝까지 복사했는지 확인해 주세요" : e.name === "QuotaExceededError" ? "노트북 저장 공간이 부족해요" : "받지 못했어요. 인터넷을 확인해 주세요");
+  const job = async (id, f) => { const el = $(id); el.className = ""; el.textContent = "받는 중…";
+    try { await f(key, (p) => (el.textContent = p + "%")); el.textContent = "✓ 준비됨"; el.className = "ok"; return true; } catch (e) { console.error(e); el.textContent = why(e); el.className = "no"; return false; } };
+  const done = (await Promise.all([job("rQuiz", loadQuiz), job("rSong", BGM.unlock)])).every(Boolean);
+  if (done) localStorage.removeItem("show-key");
+  $("retry").hidden = done; $("start").disabled = false; $("start").textContent = done ? "발표 시작" : "그냥 시작"; setting = false;
+}
+$("retry").onclick = () => setup(localStorage.getItem("show-key"));
+$("start").onclick = () => { $("ready").classList.remove("on"); $("start").blur(); BGM.sync(); bgmText(); };
+function takeKey() {
+  const m = location.hash.match(/^#k=([\w-]+)/); if (m) { localStorage.setItem("show-key", m[1]); history.replaceState(null, "", location.pathname + location.search); }
+  const k = localStorage.getItem("show-key"); if (k) setup(k); return !!m;
+}
 addEventListener("hashchange", () => { if (!takeKey()) go(fromHash()); });
 const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
 document.addEventListener("visibilitychange", awake); awake();
@@ -208,8 +252,9 @@ document.addEventListener("visibilitychange", awake); awake();
 // 배경 노래 조절 막대
 let msgUntil = 0; // 안내 문구는 5초 동안 그대로 보여 줌
 function bgmText(msg) {
-  if (msg) { msgUntil = Date.now() + 5000; setTimeout(() => bgmText(), 5100); } else if (Date.now() < msgUntil) return;
   const s = BGM.state;
+  $("tap").hidden = !(s.blocked && s.want) || $("ready").classList.contains("on"); // 브라우저가 소리를 막고 있을 때만
+  if (msg) { msgUntil = Date.now() + 5000; setTimeout(() => bgmText(), 5100); } else if (Date.now() < msgUntil) return;
   $("bgmText").textContent = msg || (!s.has ? "♪ 노래 파일이 아직 없어요" : s.blocked ? "♪ 화면을 한 번 클릭하면 노래가 나와요" : "♪ " + s.name);
   $("bgmVol").hidden = !s.has;
 }
