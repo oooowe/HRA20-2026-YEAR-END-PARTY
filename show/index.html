@@ -31,16 +31,19 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button id="full" type="button">전체 화면</button>
 <script>
 // ===== 화면 구성 =====
-// 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 셋입니다:
-// "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면
+// 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
+// "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면,
+// "26-song" "27-song" "29-song" 노래 제목 다음의 가사 무대 (노래방에서 그 곡만 엶)
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
 // 마무리 영상이 오면 show/ 폴더에 넣고 아래에 30: { video: "closing.mp4" } 를 추가하세요.
 const SEQ = Array.from({ length: 32 }, (_, i) => String(i + 1));
+for (const n of ["26", "27", "29"]) SEQ.splice(SEQ.indexOf(n) + 1, 0, n + "-song");
 SEQ.splice(SEQ.indexOf("24") + 1, 0, "waiting-B");
 SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
 SEQ.unshift("waiting-A");
 const TOTAL = SEQ.length;
 const SPECIAL = {
+  "26-song": { song: "cocktail" }, "27-song": { song: "million" }, "29-song": { song: "balloon" },
   "waiting-A": { page: "waiting-A.html?v=6" }, "waiting-B": { page: "waiting-B.html?v=6" },
   3: { page: "glow.html?n=03&v=6" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6" }, 31: { page: "glow.html?n=31&v=6" },
   // 퀴즈는 세트 제목에서 name을 먼저 찾고, 없으면 set 번호로 엽니다.
@@ -55,7 +58,7 @@ const spec = (n) => SPECIAL[SEQ[n - 1]] || {}; // n = 순서(1부터)
 const add = (tag, props) => { const e = Object.assign(document.createElement(tag), props); stage.append(e); return e; };
 
 function img(n) {
-  if (n < 1 || n > TOTAL || spec(n).video || spec(n).set != null) return null;
+  if (n < 1 || n > TOTAL || spec(n).video || spec(n).song || spec(n).set != null) return null;
   return els[n] || (els[n] = add("img", { alt: "", src: `slides/${SEQ[n - 1].padStart(2, "0")}.jpg` }));
 }
 function video(n) {
@@ -75,6 +78,7 @@ function hook(f) {
     if (f !== quiz) w.addEventListener("dblclick", grab, true);
     const own = d.getElementById("full"); if (own) own.style.display = "none";
     const edit = d.getElementById("editLink"); if (edit) edit.target = "_blank";
+    if (f === quiz) w.qzQuiet = spec(cur).set == null;
     if (f.classList.contains("on")) w.focus();
   });
 }
@@ -84,32 +88,39 @@ function fit() { const z = zoom(); if (quiz) quiz.style.cssText = `width:${100 /
 addEventListener("resize", fit);
 // 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
 function openQuiz({ set, name = "" }) {
-  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=18`;
+  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=19`;
   if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set, name); else quiz.src = url; return; }
   quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
   quiz.src = url;
 }
 
+// 화면을 떠날 때 소리를 확실히 끔: 영상, 노래, 퀴즈 효과음
+function hush(keepQuiz) {
+  document.querySelectorAll("video").forEach((v) => v.pause());
+  try { const a = els.page?.contentWindow.karaoke?.audio; if (a) { a.muted = true; a.pause(); } } catch (e) {}
+  if (quiz) quiz.contentWindow.qzQuiet = !keepQuiz;
+}
 function go(n) {
   n = Math.min(TOTAL, Math.max(1, n)); if (n === cur) return;
   const old = cur, s = spec(n); cur = n;
   history.replaceState(null, "", "#" + SEQ[n - 1]);
-  if (els[old] && spec(old).video) els[old].pause();
-  if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); setTimeout(() => p.remove(), 800); }
+  hush(s.set != null);
+  if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); if (spec(old).song) { p.src = "about:blank"; p.remove(); } else setTimeout(() => p.remove(), 800); }
   let on = [];
   clearTimeout(go.rest);
   if (quiz) { if (s.set != null) quiz.classList.remove("rest"); else go.rest = setTimeout(() => quiz.classList.add("rest"), 900); }
   if (s.set != null) { openQuiz(s); on = [quiz]; }
   else if (s.video) { const v = video(n); v.pause(); v.currentTime = 0; v.dataset.wait = 1; on = [v]; } // 검은 화면에서 기다리다가 키를 누르면 시작
-  else on = [img(n)];
-  if (s.page) {
+  else on = [s.song ? img(n - 1) : img(n)]; // 노래 무대는 뜰 때까지 앞의 제목 그림을 보여 줌
+  if (s.page || s.song) {
     const p = els.page = add("iframe", { title: "움직이는 화면" }); hook(p);
     // 첫 장면이 실제로 그려진 뒤에 같은 그림 위로 겹쳐 보여 줌
     p.addEventListener("load", () => { const t0 = Date.now(); (function wait() {
       if (els.page !== p) return;
-      if (p.contentWindow.ready || Date.now() - t0 > 1500) p.classList.add("on"); else setTimeout(wait, 50);
+      if (p.contentWindow.ready || s.song || Date.now() - t0 > 1500) { p.classList.add("on"); p.contentWindow.focus(); } else setTimeout(wait, 50);
     })(); });
-    p.src = s.page;
+    p.allow = "autoplay";
+    p.src = s.song ? `../karaoke/index.html?only=${s.song}&v=31` : s.page;
   }
   for (const e of stage.children) e.classList.toggle("on", on.includes(e));
   document.activeElement?.blur();
@@ -142,7 +153,27 @@ function next(byKey) {
 }
 // 퀴즈 화면이 부르는 함수: 끝났을 때 "다음 화면" 버튼과 계속 보이는 화살표
 let phase = "";
-const markEnd = () => $("next").classList.toggle("stay", spec(cur).set != null && phase === "end");
+const markEnd = () => $("next").classList.toggle("stay", (spec(cur).set != null && phase === "end") || songState() === "end");
+// 노래 무대의 상태: pick 곡 카드, ready 시작 전, play 부르는 중, end 끝남
+function songState() {
+  if (!spec(cur).song) return "";
+  try {
+    const w = els.page.contentWindow, k = w.karaoke;
+    if (!k) return w.document.querySelector("a.song") ? "pick" : "load";
+    const t = k.getTime(), all = k.getTotal();
+    return all && t >= all - .1 ? "end" : t > 0 ? "play" : "ready";
+  } catch (e) { return "load"; }
+}
+setInterval(() => { if (spec(cur).song) markEnd(); }, 500);
+// 노래 무대에서의 키: 카드 → 무대 열기 → 노래 시작. 부르는 중에는 스페이스가 잠깐 멈춤이고 방향키는 무시
+function songKeys(e, fwd) {
+  const st = songState(), w = els.page?.contentWindow, inside = e.target?.ownerDocument === w?.document;
+  if (!fwd) { if (st !== "play") go(cur - 1); return; }
+  if (st === "end") { e.stopImmediatePropagation(); go(cur + 1); }
+  else if (st === "pick") w.document.querySelector("a.song").click();
+  else if (e.code === "Space") { if (!inside && w) w.document.body.dispatchEvent(new w.KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true })); } // 안에서 눌렀으면 무대가 직접 받음
+  else if (st === "ready") w.karaoke.start();
+}
 window.deckNext = () => { if (spec(cur).set != null) next(); };
 window.quizPhase = (p) => { phase = p; markEnd(); };
 // 방향키·스페이스 (퀴즈 화면에서는 퀴즈가 받음)
@@ -151,6 +182,7 @@ function keys(e) {
   if (!fwd && !back) return;
   e.preventDefault(); if (e.repeat) return;
   if (spec(cur).set != null) { const w = quiz.contentWindow; w.focus(); if (e.code === "Space" || e.code === "ArrowRight") w.main?.(); return; }
+  if (spec(cur).song) return songKeys(e, fwd);
   fwd ? next(true) : go(cur - 1);
 }
 $("next").onclick = () => next();

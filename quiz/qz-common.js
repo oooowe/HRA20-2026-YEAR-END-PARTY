@@ -164,6 +164,7 @@ window.QZ = (() => {
   // 효과음 (파일 없이 소리 합성)
   let ac;
   function beep(freq = 660, dur = 0.12, type = "sine", vol = 0.15) {
+    if (window.qzQuiet) return; // 발표 화면에서 퀴즈가 뒤에 숨어 있을 때는 소리 없음
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = ac.createOscillator(), g = ac.createGain();

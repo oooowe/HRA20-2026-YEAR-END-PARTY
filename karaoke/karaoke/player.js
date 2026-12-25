@@ -287,7 +287,7 @@
   }
   if (recordMode) hideBack();
   ['mousemove', 'touchstart'].forEach((ev) => document.addEventListener(ev, peekBack, { passive: true }));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !recordMode) { if (window.leaveTo) window.leaveTo('../'); else location.href = '../'; } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !recordMode) { const home = back ? back.href : '../'; if (window.leaveTo) window.leaveTo(home); else location.href = home; } });
   if (document.fonts && document.fonts.load) document.fonts.load('400 92px "Black Han Sans"');
   const audio = new Audio(song.audio);
   audio.preload = 'auto';
@@ -355,7 +355,7 @@
 
   window.karaoke = { canvas, audio, start, getTime, getTotal: () => (timeline ? timeline.total : null) };
 
-  fetch(song.timing + '?v=30')
+  fetch(song.timing + '?v=31')
     .catch((e) => { e.fetchFailure = true; throw e; })
     .then((r) => { if (!r.ok) { const er = new Error('HTTP ' + r.status); er.fetchFailure = true; throw er; } return r.json(); })
     .then((timing) => { timeline = KaraokeEngine.buildTimeline(song, timing); })
