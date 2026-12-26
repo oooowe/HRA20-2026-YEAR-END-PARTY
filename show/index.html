@@ -250,12 +250,13 @@ async function loadQuiz(key, say) {
 }
 // 마무리 영상. closing.bin 을 바꾸면 files.json 의 closing 값도 바꿀 것.
 // 전용 링크로 준비한 노트북은 열 때(새로고침)와 1분마다 files.json 을 보고, 값이 다르면 새 영상을 조용히 받아 바꿈
+let closingVer = ""; // 이 창에 지금 들어 있는 영상
 let closingWait = null; // 재생 중에 새 영상이 오면 31번을 떠난 뒤에 바꿈
 const endN = SEQ.indexOf("31") + 1;
 function useClosing(rec) {
   const v = els[endN];
   if (cur === endN && v?.tagName === "VIDEO" && !v.dataset.wait) { closingWait = rec; return; }
-  closingWait = null;
+  closingWait = null; closingVer = rec.ver;
   if (v) { if (v.src.startsWith("blob:")) URL.revokeObjectURL(v.src); v.remove(); delete els[endN]; }
   SPECIAL[31] = { video: URL.createObjectURL(rec.blob) };
   document.title = `[${rec.ver}] 마무리 영상 · HRA 마법사의 밤`; // 어떤 영상이 들어 있는지 탭 이름으로 확인
@@ -265,7 +266,7 @@ const savedClosing = () => BGM.db("readonly", (s) => s.get("closing"));
 async function loadClosing(key, say) {
   const r = await fetch("files.json?" + Date.now(), { cache: "no-store" }); if (!r.ok) throw Error("net");
   const ver = (await r.json()).closing, old = await savedClosing();
-  if (old && old.ver === ver) return;
+  if (old && old.ver === ver) { if (closingVer !== ver) useClosing(old); return; } // 다른 창이 먼저 받아 두었으면 그것으로 바꿈
   const rec = { ver, blob: new Blob([await openLocked("closing.bin?" + encodeURIComponent(ver), key, say)], { type: "video/mp4" }) };
   await BGM.db("readwrite", (s) => s.put(rec, "closing")); useClosing(rec);
 }
