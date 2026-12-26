@@ -35,6 +35,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 #ready button:disabled{opacity:.5;cursor:default}
 #ready #retry{background:none;color:#f6dc94;margin-right:10px}
 #tap{position:fixed;left:50%;bottom:7vh;z-index:8;transform:translateX(-50%);padding:10px 22px;border-radius:30px;background:#140c06e6;border:1px solid #d9b45f;color:#f6dc94;font:18px/1.3 "Malgun Gothic",sans-serif;pointer-events:none}
+#bgm button{padding:6px 14px;border:1px solid #d9b45f;border-radius:4px;background:#e2b659;color:#2b1c08;font:700 15px/1.2 sans-serif;cursor:pointer;white-space:nowrap}
 #bgm label{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #bgm input[type=range]{width:120px;accent-color:#e2b659}
 #bgm span{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -51,13 +52,14 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button id="full" type="button">전체 화면</button>
 <div id="tap" hidden>♪ 화면을 한 번 클릭하면 노래가 나와요</div>
 <div id="ready"><div><h1>발표 준비</h1><p><b>퀴즈 문제</b><span id="rQuiz"></span></p><p><b>배경 노래</b><span id="rSong"></span></p><button id="retry" type="button" hidden>다시 받기</button><button id="start" type="button">발표 시작</button></div></div>
-<div id="bgm"><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
-<script src="bgm.js?v=5"></script>
+<div id="bgm"><button id="bgmPlay" type="button">⏸ 멈춤</button><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
+<script src="bgm.js?v=6"></script>
 <script>
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
 // "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면,
 // "28-song" "29-song" "30-song" 노래 제목 다음의 가사 무대 (노래방에서 그 곡만 엶)
+// bgm: "key" 는 그 화면에서 방향키나 스페이스를 한 번 더 눌러야 노래가 시작됩니다 (마지막 화면).
 // bgm: true 인 화면에서만 배경 노래가 나옵니다 (노래 파일은 화면 왼쪽 아래 "노래 넣기"로 넣음).
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
 // 마무리 영상이 오면 show/ 폴더에 넣고 아래에 31: { video: "closing.mp4" } 를 추가하세요.
@@ -68,6 +70,7 @@ SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
 SEQ.unshift("waiting-A");
 const TOTAL = SEQ.length;
 const SPECIAL = {
+  33: { bgm: "key" },
   "28-song": { song: "cocktail" }, "29-song": { song: "million" }, "30-song": { song: "balloon" },
   "waiting-A": { page: "waiting-A.html?v=6", bgm: true }, "waiting-B": { page: "waiting-B.html?v=6", bgm: true },
   3: { page: "glow.html?n=03&v=7" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6", bgm: true }, 32: { page: "glow.html?n=32&v=7" },
@@ -137,7 +140,7 @@ function go(n) {
   const cut = old > 0 && (siren(old) || siren(n));
   stage.classList.toggle("cut", cut);
   if (cut && !(siren(old) && siren(n) && !spec(old).song)) veil(); // 제목끼리는 글자만 바뀌므로 막 없이
-  BGM.set(!!s.bgm);
+  BGM.set(s.bgm === true);
   if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); if (spec(old).song) { p.src = "about:blank"; p.remove(); } else setTimeout(() => p.remove(), 800); }
   let on = [];
   clearTimeout(go.rest);
@@ -183,6 +186,7 @@ function next(byKey) {
   if (v && v.error) return go(cur + 1); // 영상을 못 여는 경우에도 진행은 막히지 않게
   if (v && v.dataset.wait) return v.play().catch(() => {});
   if (v && byKey && !v.ended) { if (v.paused) v.play().catch(() => {}); return; } // 재생 중에는 키를 잘못 눌러도 끊기지 않음
+  if (byKey && spec(cur).bgm === "key") return BGM.set(true); // 마지막 화면: 한 번 더 누르면 마무리 노래
   go(cur + 1);
 }
 // 퀴즈 화면이 부르는 함수: 끝났을 때 "다음 화면" 버튼과 계속 보이는 화살표
@@ -266,12 +270,14 @@ document.addEventListener("visibilitychange", awake); awake();
 let msgUntil = 0; // 안내 문구는 5초 동안 그대로 보여 줌
 function bgmText(msg) {
   const s = BGM.state;
+  $("bgmPlay").hidden = !s.has; $("bgmPlay").textContent = s.want && !s.blocked ? "⏸ 멈춤" : "▶ 재생";
   $("tap").hidden = !(s.blocked && s.want) || $("ready").classList.contains("on"); // 브라우저가 소리를 막고 있을 때만
   if (msg) { msgUntil = Date.now() + 5000; setTimeout(() => bgmText(), 5100); } else if (Date.now() < msgUntil) return;
   $("bgmText").textContent = msg || (!s.has ? "♪ 노래 파일이 아직 없어요" : s.blocked ? "♪ 화면을 한 번 클릭하면 노래가 나와요" : "♪ " + s.name);
   $("bgmVol").hidden = !s.has;
 }
 BGM.onchange = () => bgmText();
+$("bgmPlay").onclick = (e) => { e.stopPropagation(); BGM.state.blocked ? BGM.sync() : BGM.toggle(); $("bgmPlay").blur(); };
 $("bgmVol").value = BGM.level();
 $("bgmVol").oninput = (e) => BGM.level(+e.target.value);
 $("bgmVol").onchange = (e) => e.target.blur();

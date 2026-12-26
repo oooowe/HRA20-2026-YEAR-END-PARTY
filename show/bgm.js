@@ -1,4 +1,4 @@
-// 배경 노래: 대기화면과 만찬에서만 나옴. 파일은 이 노트북 브라우저(IndexedDB)에 저장됨.
+// 배경 노래: 대기화면과 만찬, 그리고 마지막 화면에서 키를 눌렀을 때만 나옴. 파일은 이 노트북 브라우저(IndexedDB)에 저장됨.
 // bgm.bin(노래)과 quiz.bin(퀴즈 문제)은 암호로 잠근 파일. 열쇠가 든 전용 링크(#k=...)로 열었을 때만 풀어서 저장함. 열쇠는 저장소에 적지 말 것
 // 암호로 잠근 파일을 받아서 열쇠로 풂
 async function openLocked(url, key, say = () => {}) {
@@ -80,6 +80,7 @@ const BGM = (() => {
   saved.then((r) => r && use(r)).catch(() => {}).finally(() => onchange());
   return {
     audio, pick, sync, unlock,
+    toggle() { want = !want; sync(); }, // 재생·멈춤 버튼
     set(on) { if (on !== want) { want = on; sync(); } },
     level(v) { if (v != null) { level = v; localStorage.setItem("bgm-level", v); audio.volume = top() * fade; } return level; },
     get state() { return { has, want, blocked, name, base }; },
