@@ -11,6 +11,10 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 #stage>.on{opacity:1;visibility:visible;z-index:1;transition:opacity .7s}
 /* 다 쓴 퀴즈 화면은 뒤에서 그리지 않고 쉬게 함 (참가자 연결과 점수는 유지) */
 #stage>.rest{display:none}
+/* 세이렌의 멜로디: 배경이 모두 같은 무대라 서서히 바꾸면 글자가 겹쳐 보임 → 바로 바꾸고, 필요하면 막(#veil)이 걷히며 나타남 */
+#stage.cut>*{transition:none}
+#stage iframe{background:#050302}
+#veil{position:fixed;inset:0;z-index:5;background:#050302;opacity:0;pointer-events:none}
 #stage img,#stage video{object-fit:contain}
 #stage video{background:#000}
 /* 화살표는 안 보일 때도 그 자리를 누르면 넘어감 */
@@ -41,6 +45,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 </head>
 <body>
 <main id="stage"></main>
+<div id="veil"></div>
 <button class="nav" id="prev" type="button" aria-label="이전 화면"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
 <button class="nav" id="next" type="button" aria-label="다음 화면"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 <button id="full" type="button">전체 화면</button>
@@ -122,11 +127,16 @@ function hush(keepQuiz) {
   try { const a = els.page?.contentWindow.karaoke?.audio; if (a) { a.muted = true; a.pause(); } } catch (e) {}
   if (quiz) quiz.contentWindow.qzQuiet = !keepQuiz;
 }
+const siren = (n) => /^(25|26|27|28|29|30)(-song)?$/.test(SEQ[n - 1] || "");
+function veil() { const v = $("veil"); v.style.transition = "none"; v.style.opacity = 1; v.offsetWidth; v.style.transition = "opacity .5s ease-out"; v.style.opacity = 0; }
 function go(n) {
   n = Math.min(TOTAL, Math.max(1, n)); if (n === cur) return;
   const old = cur, s = spec(n); cur = n;
   history.replaceState(null, "", "#" + SEQ[n - 1]);
   hush(s.set != null);
+  const cut = old > 0 && (siren(old) || siren(n));
+  stage.classList.toggle("cut", cut);
+  if (cut && !(siren(old) && siren(n) && !spec(old).song)) veil(); // 제목끼리는 글자만 바뀌므로 막 없이
   BGM.set(!!s.bgm);
   if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); if (spec(old).song) { p.src = "about:blank"; p.remove(); } else setTimeout(() => p.remove(), 800); }
   let on = [];
@@ -140,7 +150,7 @@ function go(n) {
     // 첫 장면이 실제로 그려진 뒤에 같은 그림 위로 겹쳐 보여 줌
     p.addEventListener("load", () => { const t0 = Date.now(); (function wait() {
       if (els.page !== p) return;
-      if (p.contentWindow.ready || s.song || Date.now() - t0 > 1500) { p.classList.add("on"); p.contentWindow.focus(); } else setTimeout(wait, 50);
+      if (p.contentWindow.ready || s.song || Date.now() - t0 > 1500) { if (s.song && !p.classList.contains("on")) { veil(); on.forEach((e) => e?.classList.remove("on")); } p.classList.add("on"); p.contentWindow.focus(); } else setTimeout(wait, 50);
     })(); });
     p.allow = "autoplay";
     p.src = s.song ? `../karaoke/index.html?only=${s.song}&v=31` : s.page;
