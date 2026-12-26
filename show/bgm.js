@@ -1,5 +1,5 @@
 // 배경 노래: 대기화면, 만찬, 마지막 화면에서 키를 눌렀을 때만 나옴. 파일은 이 노트북 브라우저(IndexedDB)에 저장됨.
-// bgm.bin(노래)과 quiz.bin(퀴즈 문제)은 암호로 잠근 파일. 열쇠가 든 전용 링크(#k=...)로 열었을 때만 풀어서 저장함. 열쇠는 저장소에 적지 말 것
+// bgm.bin(노래), quiz.bin(퀴즈 문제), closing.bin(마무리 영상)은 암호로 잠근 파일. 열쇠가 든 전용 링크(#k=...)로 열었을 때만 풀어서 저장함. 열쇠는 저장소에 적지 말 것
 // 암호로 잠근 파일을 받아서 열쇠로 풂
 async function openLocked(url, key, say = () => {}) {
   const k = await crypto.subtle.importKey("raw", Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
@@ -79,7 +79,7 @@ const BGM = (() => {
   }
   saved.then((r) => r && use(r)).catch(() => {}).finally(() => onchange());
   return {
-    audio, pick, sync, unlock,
+    audio, pick, sync, unlock, db: tx,
     toggle() { want = !want; sync(); }, // 재생·멈춤 버튼
     set(on) { if (on !== want) { want = on; sync(); } },
     level(v) { if (v != null) { level = v; localStorage.setItem("bgm-level", v); audio.volume = top() * fade; } return level; },

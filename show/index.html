@@ -17,6 +17,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 #veil{position:fixed;inset:0;z-index:5;background:#050302;opacity:0;pointer-events:none}
 #stage img,#stage video{object-fit:contain}
 #stage video{background:#000}
+#stage video[data-wait]{filter:brightness(0)} /* 시작 전에는 첫 장면 대신 검은 화면 */
 /* 화살표는 안 보일 때도 그 자리를 누르면 넘어감 */
 .nav,#full{position:fixed;z-index:9;border:1px solid #d9b45f;background:#140c06cc;color:#f6dc94;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .25s}
 .nav{pointer-events:auto;top:50%;width:44px;height:44px;margin-top:-22px;padding:0;border-radius:50%}
@@ -51,9 +52,9 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <button class="nav" id="next" type="button" aria-label="다음 화면"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 <button id="full" type="button">전체 화면</button>
 <div id="tap" hidden>♪ 화면을 한 번 클릭하면 노래가 나와요</div>
-<div id="ready"><div><h1>발표 준비</h1><p><b>퀴즈 문제</b><span id="rQuiz"></span></p><p><b>배경 노래</b><span id="rSong"></span></p><button id="retry" type="button" hidden>다시 받기</button><button id="start" type="button">발표 시작</button></div></div>
+<div id="ready"><div><h1>발표 준비</h1><p><b>퀴즈 문제</b><span id="rQuiz"></span></p><p><b>배경 노래</b><span id="rSong"></span></p><p><b>마무리 영상</b><span id="rEnd"></span></p><button id="retry" type="button" hidden>다시 받기</button><button id="start" type="button">발표 시작</button></div></div>
 <div id="bgm"><button id="bgmPlay" type="button">⏸ 멈춤</button><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
-<script src="bgm.js?v=6"></script>
+<script src="bgm.js?v=7"></script>
 <script>
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
@@ -62,7 +63,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 // bgm: true 인 화면은 조용히 기다리다가 방향키나 스페이스를 한 번 누르면 배경 노래가 나오고, 그다음에 누르면 넘어갑니다.
 // (노래가 아직 없으면 바로 넘어감. 노래는 전용 링크나 왼쪽 아래 "노래 넣기"로 넣음)
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
-// 마무리 영상이 오면 show/ 폴더에 넣고 아래에 31: { video: "closing.mp4" } 를 추가하세요.
+// 31번 마무리 영상은 얼굴이 나와서 closing.bin 으로 잠가 둠. 전용 링크로 연 브라우저에서만 나오고, 없으면 31.jpg 가 보입니다.
 const SEQ = Array.from({ length: 33 }, (_, i) => String(i + 1));
 for (const n of ["28", "29", "30"]) SEQ.splice(SEQ.indexOf(n) + 1, 0, n + "-song");
 SEQ.splice(SEQ.indexOf("24") + 1, 0, "waiting-B");
@@ -246,6 +247,21 @@ async function loadQuiz(key, say) {
   if (quiz) quiz.contentWindow.location.reload();
   return "준비됨";
 }
+// 마무리 영상. closing.bin 을 바꾸면 CLOSING_VER 도 바꿀 것 (그래야 이미 받은 노트북도 링크를 다시 열 때 새 영상을 받음)
+const CLOSING_VER = "sample-v3";
+function useClosing(blob) {
+  const n = SEQ.indexOf("31") + 1;
+  if (els[n]) { els[n].remove(); delete els[n]; }
+  SPECIAL[31] = { video: URL.createObjectURL(blob) };
+  if (cur === n) { cur = 0; go(n); } else video(n);
+}
+async function loadClosing(key, say) {
+  const old = await BGM.db("readonly", (s) => s.get("closing"));
+  if (old && old.ver === CLOSING_VER) return;
+  const rec = { ver: CLOSING_VER, blob: new Blob([await openLocked("closing.bin", key, say)], { type: "video/mp4" }) };
+  await BGM.db("readwrite", (s) => s.put(rec, "closing")); useClosing(rec.blob);
+}
+BGM.db("readonly", (s) => s.get("closing")).then((r) => r && useClosing(r.blob)).catch(() => {});
 let setting = false;
 async function setup(key) {
   if (setting) return; setting = true;
@@ -253,7 +269,7 @@ async function setup(key) {
   const why = (e) => (["OperationError", "DataError", "InvalidCharacterError"].includes(e.name) ? "링크가 맞지 않아요. 주소를 끝까지 복사했는지 확인해 주세요" : e.name === "QuotaExceededError" ? "노트북 저장 공간이 부족해요" : "받지 못했어요. 인터넷을 확인해 주세요");
   const job = async (id, f) => { const el = $(id); el.className = ""; el.textContent = "받는 중…";
     try { await f(key, (p) => (el.textContent = p + "%")); el.textContent = "✓ 준비됨"; el.className = "ok"; return true; } catch (e) { console.error(e); el.textContent = why(e); el.className = "no"; return false; } };
-  const done = (await Promise.all([job("rQuiz", loadQuiz), job("rSong", BGM.unlock)])).every(Boolean);
+  const done = (await Promise.all([job("rQuiz", loadQuiz), job("rSong", BGM.unlock), job("rEnd", loadClosing)])).every(Boolean);
   if (done) localStorage.removeItem("show-key");
   $("retry").hidden = done; $("start").disabled = false; $("start").textContent = done ? "발표 시작" : "그냥 시작"; setting = false;
 }
