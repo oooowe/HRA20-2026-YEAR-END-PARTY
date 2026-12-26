@@ -159,7 +159,7 @@ function go(n) {
       if (p.contentWindow.ready || s.song || Date.now() - t0 > 1500) { if (s.song && !p.classList.contains("on")) { veil(); on.forEach((e) => e?.classList.remove("on")); } p.classList.add("on"); p.contentWindow.focus(); } else setTimeout(wait, 50);
     })(); });
     p.allow = "autoplay";
-    p.src = s.song ? `../karaoke/index.html?only=${s.song}&v=31` : s.page;
+    p.src = s.song ? `../karaoke/index.html?only=${s.song}&v=32` : s.page;
   }
   for (const e of stage.children) e.classList.toggle("on", on.includes(e));
   document.activeElement?.blur();
