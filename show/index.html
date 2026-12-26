@@ -258,7 +258,7 @@ function useClosing(rec) {
   closingWait = null;
   if (v) { if (v.src.startsWith("blob:")) URL.revokeObjectURL(v.src); v.remove(); delete els[endN]; }
   SPECIAL[31] = { video: URL.createObjectURL(rec.blob) };
-  document.title = "HRA 마법사의 밤 · 마무리 영상 " + rec.ver; // 어떤 영상이 들어 있는지 탭 이름으로 확인
+  document.title = `[${rec.ver}] 마무리 영상 · HRA 마법사의 밤`; // 어떤 영상이 들어 있는지 탭 이름으로 확인
   if (cur === endN) { cur = 0; go(endN); } else video(endN);
 }
 const savedClosing = () => BGM.db("readonly", (s) => s.get("closing"));
