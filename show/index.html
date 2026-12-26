@@ -59,8 +59,8 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
 // "waiting-A" 맨 처음 대기화면, "8-quiz" 8번 다음 퀴즈, "waiting-B" 쉬는 시간(24번) 다음 대기화면,
 // "28-song" "29-song" "30-song" 노래 제목 다음의 가사 무대 (노래방에서 그 곡만 엶)
-// bgm: "key" 는 그 화면에서 방향키나 스페이스를 한 번 더 눌러야 노래가 시작됩니다 (마지막 화면).
-// bgm: true 인 화면에서만 배경 노래가 나옵니다 (노래 파일은 화면 왼쪽 아래 "노래 넣기"로 넣음).
+// bgm: true 인 화면은 조용히 기다리다가 방향키나 스페이스를 한 번 누르면 배경 노래가 나오고, 그다음에 누르면 넘어갑니다.
+// (노래가 아직 없으면 바로 넘어감. 노래는 전용 링크나 왼쪽 아래 "노래 넣기"로 넣음)
 // 따로 적지 않은 번호는 slides/번호.jpg 그림을 보여 줍니다.
 // 마무리 영상이 오면 show/ 폴더에 넣고 아래에 31: { video: "closing.mp4" } 를 추가하세요.
 const SEQ = Array.from({ length: 33 }, (_, i) => String(i + 1));
@@ -70,7 +70,7 @@ SEQ.splice(SEQ.indexOf("8") + 1, 0, "8-quiz");
 SEQ.unshift("waiting-A");
 const TOTAL = SEQ.length;
 const SPECIAL = {
-  33: { bgm: "key" },
+  33: { bgm: true },
   "28-song": { song: "cocktail" }, "29-song": { song: "million" }, "30-song": { song: "balloon" },
   "waiting-A": { page: "waiting-A.html?v=6", bgm: true }, "waiting-B": { page: "waiting-B.html?v=6", bgm: true },
   3: { page: "glow.html?n=03&v=7" }, 4: { video: "opening.mp4" }, 5: { page: "../feast.html?v=6", bgm: true }, 32: { page: "glow.html?n=32&v=7" },
@@ -132,6 +132,7 @@ function hush(keepQuiz) {
 }
 const siren = (n) => /^(25|26|27|28|29|30)(-song)?$/.test(SEQ[n - 1] || "");
 function veil() { const v = $("veil"); v.style.transition = "none"; v.style.opacity = 1; v.offsetWidth; v.style.transition = "opacity .5s ease-out"; v.style.opacity = 0; }
+let played = false; // 이 화면에서 배경 노래를 한 번 틀었는지
 function go(n) {
   n = Math.min(TOTAL, Math.max(1, n)); if (n === cur) return;
   const old = cur, s = spec(n); cur = n;
@@ -140,7 +141,7 @@ function go(n) {
   const cut = old > 0 && (siren(old) || siren(n));
   stage.classList.toggle("cut", cut);
   if (cut && !(siren(old) && siren(n) && !spec(old).song)) veil(); // 제목끼리는 글자만 바뀌므로 막 없이
-  BGM.set(s.bgm === true);
+  BGM.set(false); played = false;
   if (els.page) { const p = els.page; delete els.page; p.classList.remove("on"); if (spec(old).song) { p.src = "about:blank"; p.remove(); } else setTimeout(() => p.remove(), 800); }
   let on = [];
   clearTimeout(go.rest);
@@ -186,7 +187,7 @@ function next(byKey) {
   if (v && v.error) return go(cur + 1); // 영상을 못 여는 경우에도 진행은 막히지 않게
   if (v && v.dataset.wait) return v.play().catch(() => {});
   if (v && byKey && !v.ended) { if (v.paused) v.play().catch(() => {}); return; } // 재생 중에는 키를 잘못 눌러도 끊기지 않음
-  if (byKey && spec(cur).bgm === "key") return BGM.set(true); // 마지막 화면: 한 번 더 누르면 마무리 노래
+  if (byKey && spec(cur).bgm && BGM.state.has && (!played || cur === TOTAL)) { played = true; return BGM.set(true); } // 마지막 화면은 넘어갈 곳이 없으니 멈춘 뒤에도 다시 틂
   go(cur + 1);
 }
 // 퀴즈 화면이 부르는 함수: 끝났을 때 "다음 화면" 버튼과 계속 보이는 화살표
@@ -277,7 +278,7 @@ function bgmText(msg) {
   $("bgmVol").hidden = !s.has;
 }
 BGM.onchange = () => bgmText();
-$("bgmPlay").onclick = (e) => { e.stopPropagation(); BGM.state.blocked ? BGM.sync() : BGM.toggle(); $("bgmPlay").blur(); };
+$("bgmPlay").onclick = (e) => { e.stopPropagation(); played = true; BGM.state.blocked ? BGM.sync() : BGM.toggle(); $("bgmPlay").blur(); };
 $("bgmVol").value = BGM.level();
 $("bgmVol").oninput = (e) => BGM.level(+e.target.value);
 $("bgmVol").onchange = (e) => e.target.blur();
