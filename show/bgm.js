@@ -1,8 +1,10 @@
 // 배경 노래: 대기화면, 만찬, 마지막 화면에서 키를 눌렀을 때만 나옴. 파일은 이 노트북 브라우저(IndexedDB)에 저장됨.
 // bgm.bin(노래), quiz.bin(퀴즈 문제), closing.bin(마무리 영상)은 암호로 잠근 파일. 열쇠가 든 전용 링크(#k=...)로 열었을 때만 풀어서 저장함. 열쇠는 저장소에 적지 말 것
 // 암호로 잠근 파일을 받아서 열쇠로 풂
+// 주소의 열쇠 글자를 브라우저 열쇠로 바꿈. false: 저장해 두어도 다시 글자로 꺼내 볼 수 없음
+const toKey = async (key) => (typeof key === "string" ? crypto.subtle.importKey("raw", Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]) : key);
 async function openLocked(url, key, say = () => {}) {
-  const k = await crypto.subtle.importKey("raw", Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
+  const k = await toKey(key);
   const r = await fetch(url); if (!r.ok) throw Error("net");
   const all = +r.headers.get("content-length") || 0, parts = [], rd = r.body.getReader(); let got = 0, shown = -1;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length;

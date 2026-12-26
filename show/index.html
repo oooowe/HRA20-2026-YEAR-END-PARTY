@@ -54,7 +54,7 @@ html,body{margin:0;height:100%;background:#050302;overflow:hidden}
 <div id="tap" hidden>♪ 화면을 한 번 클릭하면 노래가 나와요</div>
 <div id="ready"><div><h1>발표 준비</h1><p><b>퀴즈 문제</b><span id="rQuiz"></span></p><p><b>배경 노래</b><span id="rSong"></span></p><p><b>마무리 영상</b><span id="rEnd"></span></p><button id="retry" type="button" hidden>다시 받기</button><button id="start" type="button">발표 시작</button></div></div>
 <div id="bgm"><button id="bgmPlay" type="button">⏸ 멈춤</button><span id="bgmText"></span><input id="bgmVol" type="range" min="0" max="100" aria-label="배경 노래 크기"><label>노래 넣기<input id="bgmFile" type="file" accept="audio/*,video/mp4" hidden></label></div>
-<script src="bgm.js?v=7"></script>
+<script src="bgm.js?v=8"></script>
 <script>
 // ===== 화면 구성 =====
 // 화면 이름은 PPT 번호와 같고, 끼워 넣은 화면은 다음과 같습니다:
@@ -139,6 +139,7 @@ function go(n) {
   const old = cur, s = spec(n); cur = n;
   history.replaceState(null, "", "#" + SEQ[n - 1]);
   hush(s.set != null);
+  if (closingWait && old === endN) setTimeout(() => closingWait && useClosing(closingWait), 1000);
   const cut = old > 0 && (siren(old) || siren(n));
   stage.classList.toggle("cut", cut);
   if (cut && !(siren(old) && siren(n) && !spec(old).song)) veil(); // 제목끼리는 글자만 바뀌므로 막 없이
@@ -247,21 +248,33 @@ async function loadQuiz(key, say) {
   if (quiz) quiz.contentWindow.location.reload();
   return "준비됨";
 }
-// 마무리 영상. closing.bin 을 바꾸면 CLOSING_VER 도 바꿀 것 (그래야 이미 받은 노트북도 링크를 다시 열 때 새 영상을 받음)
-const CLOSING_VER = "sample-v3";
-function useClosing(blob) {
-  const n = SEQ.indexOf("31") + 1;
-  if (els[n]) { els[n].remove(); delete els[n]; }
-  SPECIAL[31] = { video: URL.createObjectURL(blob) };
-  if (cur === n) { cur = 0; go(n); } else video(n);
+// 마무리 영상. closing.bin 을 바꾸면 files.json 의 closing 값도 바꿀 것.
+// 전용 링크로 준비한 노트북은 열 때(새로고침)와 1분마다 files.json 을 보고, 값이 다르면 새 영상을 조용히 받아 바꿈
+let closingWait = null; // 재생 중에 새 영상이 오면 31번을 떠난 뒤에 바꿈
+const endN = SEQ.indexOf("31") + 1;
+function useClosing(rec) {
+  const v = els[endN];
+  if (cur === endN && v?.tagName === "VIDEO" && !v.dataset.wait) { closingWait = rec; return; }
+  closingWait = null;
+  if (v) { if (v.src.startsWith("blob:")) URL.revokeObjectURL(v.src); v.remove(); delete els[endN]; }
+  SPECIAL[31] = { video: URL.createObjectURL(rec.blob) };
+  document.title = "HRA 마법사의 밤 · 마무리 영상 " + rec.ver; // 어떤 영상이 들어 있는지 탭 이름으로 확인
+  if (cur === endN) { cur = 0; go(endN); } else video(endN);
 }
+const savedClosing = () => BGM.db("readonly", (s) => s.get("closing"));
 async function loadClosing(key, say) {
-  const old = await BGM.db("readonly", (s) => s.get("closing"));
-  if (old && old.ver === CLOSING_VER) return;
-  const rec = { ver: CLOSING_VER, blob: new Blob([await openLocked("closing.bin", key, say)], { type: "video/mp4" }) };
-  await BGM.db("readwrite", (s) => s.put(rec, "closing")); useClosing(rec.blob);
+  const r = await fetch("files.json?" + Date.now(), { cache: "no-store" }); if (!r.ok) throw Error("net");
+  const ver = (await r.json()).closing, old = await savedClosing();
+  if (old && old.ver === ver) return;
+  const rec = { ver, blob: new Blob([await openLocked("closing.bin?" + encodeURIComponent(ver), key, say)], { type: "video/mp4" }) };
+  await BGM.db("readwrite", (s) => s.put(rec, "closing")); useClosing(rec);
 }
-BGM.db("readonly", (s) => s.get("closing")).then((r) => r && useClosing(r.blob)).catch(() => {});
+let checking = false;
+async function checkClosing() {
+  if (checking || setting) return; checking = true;
+  try { const k = await BGM.db("readonly", (s) => s.get("key")); if (k) await loadClosing(k); } catch (e) { console.warn("새 영상 확인 실패", e); } // 인터넷이 없으면 지금 영상을 그대로 씀
+  checking = false;
+}
 let setting = false;
 async function setup(key) {
   if (setting) return; setting = true;
@@ -269,8 +282,9 @@ async function setup(key) {
   const why = (e) => (["OperationError", "DataError", "InvalidCharacterError"].includes(e.name) ? "링크가 맞지 않아요. 주소를 끝까지 복사했는지 확인해 주세요" : e.name === "QuotaExceededError" ? "노트북 저장 공간이 부족해요" : "받지 못했어요. 인터넷을 확인해 주세요");
   const job = async (id, f) => { const el = $(id); el.className = ""; el.textContent = "받는 중…";
     try { await f(key, (p) => (el.textContent = p + "%")); el.textContent = "✓ 준비됨"; el.className = "ok"; return true; } catch (e) { console.error(e); el.textContent = why(e); el.className = "no"; return false; } };
+  let k; try { k = await toKey(key); } catch (e) { k = key; }
   const done = (await Promise.all([job("rQuiz", loadQuiz), job("rSong", BGM.unlock), job("rEnd", loadClosing)])).every(Boolean);
-  if (done) localStorage.removeItem("show-key");
+  if (done) { localStorage.removeItem("show-key"); await BGM.db("readwrite", (s) => s.put(k, "key")).catch(() => {}); }
   $("retry").hidden = done; $("start").disabled = false; $("start").textContent = done ? "발표 시작" : "그냥 시작"; setting = false;
 }
 $("retry").onclick = () => setup(localStorage.getItem("show-key"));
@@ -303,6 +317,8 @@ addEventListener("click", () => BGM.sync()); addEventListener("keydown", () => B
 
 takeKey();
 go(fromHash());
+savedClosing().then((r) => r && useClosing(r)).catch(() => {}).finally(checkClosing);
+setInterval(checkClosing, 60000);
 // 현장 인터넷이 느려도 끊기지 않게 나머지 그림과 영상을 차례로 받아 둠
 addEventListener("load", async () => {
   for (let n = 1; n <= TOTAL; n++) {
