@@ -119,7 +119,7 @@ addEventListener("resize", fit);
 // 퀴즈 화면은 하나만 만들어 계속 켜 둠 (참가자 연결과 PIN 유지)
 function openQuiz({ set, name = "" }) {
   staff();
-  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=19`;
+  const url = `../quiz/host.html?set=${set}&name=${encodeURIComponent(name)}&v=20`;
   if (quiz) { if (quiz.contentWindow.goSet) quiz.contentWindow.goSet(set, name); else quiz.src = url; return; }
   quiz = add("iframe", { title: "퀴즈" }); hook(quiz); fit();
   quiz.src = url;
@@ -233,20 +233,22 @@ $("full").onclick = full;
 addEventListener("keydown", (e) => { if (e.code === "KeyF") full(); else keys(e); });
 // ===== 전용 링크 #k=열쇠 =====
 // 잠긴 노래와 퀴즈 문제를 풀어 이 브라우저에 저장. 다 끝날 때까지만 열쇠를 기억해 두어 중간에 새로고침해도 이어서 받음
-const QUIZ_VER = "1225"; // quiz.bin 을 바꾸면 이 값도 바꿀 것 (한 번 넣은 뒤 직접 고친 문제는 덮어쓰지 않음)
+// 노래, 문제, 영상의 버전은 files.json 에 적음. bin 파일을 바꾸면 그 값도 바꿀 것
+const filesVer = async () => { const r = await fetch("files.json?" + Date.now(), { cache: "no-store" }); if (!r.ok) throw Error("net"); return r.json(); };
 const kv = (mode, f) => new Promise((ok, no) => { const r = indexedDB.open("hra-magic-quiz", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onerror = () => no(r.error);
   r.onsuccess = () => { const t = r.result.transaction("kv", mode), q = f(t.objectStore("kv")); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => no(t.error); }; });
 // 전용 링크로 문제를 푼 브라우저는 운영단으로 보고 퀴즈 비밀번호를 건너뜀 (12시간마다 다시 묻지 않게 퀴즈를 열 때마다 갱신)
 function staff() { if (localStorage.getItem("quiz-ver")) localStorage.setItem("qz-staff-ok2", Date.now()); }
+// 새 문제가 올라왔으면 받아서 바꿈 (전에 있던 문제는 quiz-backup 으로 보관). 같은 버전이면 직접 고친 문제를 덮어쓰지 않음
 async function loadQuiz(key, say) {
-  const old = await kv("readonly", (s) => s.get("quiz"));
-  if (old && localStorage.getItem("quiz-ver") === QUIZ_VER) { staff(); return "준비됨"; }
-  const book = JSON.parse(new TextDecoder().decode(await openLocked("quiz.bin", key, say)));
-  if (old) await kv("readwrite", (s) => s.put(old, "quiz-backup")); // 전에 있던 문제는 따로 보관
-  await kv("readwrite", (s) => s.put(book, "quiz")); localStorage.setItem("quiz-ver", QUIZ_VER); staff();
-  if (quiz) quiz.contentWindow.location.reload();
-  return "준비됨";
+  const old = await kv("readonly", (s) => s.get("quiz")), mine = localStorage.getItem("quiz-ver");
+  let ver; try { ver = (await filesVer()).quiz; } catch (e) { if (old && mine) { staff(); return; } throw e; }
+  if (old && mine === ver) return staff();
+  const book = JSON.parse(new TextDecoder().decode(await openLocked("quiz.bin?" + encodeURIComponent(ver), key, say)));
+  if (old) await kv("readwrite", (s) => s.put(old, "quiz-backup"));
+  await kv("readwrite", (s) => s.put(book, "quiz")); localStorage.setItem("quiz-ver", ver); staff();
+  if (quiz && setting) quiz.contentWindow.location.reload(); // 진행 중에 받은 문제는 다음 세트를 열 때 적용됨
 }
 // 마무리 영상. closing.bin 을 바꾸면 files.json 의 closing 값도 바꿀 것.
 // 전용 링크로 준비한 노트북은 열 때(새로고침)와 1분마다 files.json 을 보고, 값이 다르면 새 영상을 조용히 받아 바꿈
@@ -264,8 +266,7 @@ function useClosing(rec) {
 }
 const savedClosing = () => BGM.db("readonly", (s) => s.get("closing"));
 async function loadClosing(key, say) {
-  const r = await fetch("files.json?" + Date.now(), { cache: "no-store" }); if (!r.ok) throw Error("net");
-  const ver = (await r.json()).closing, old = await savedClosing();
+  const ver = (await filesVer()).closing, old = await savedClosing();
   if (old && old.ver === ver) { if (closingVer !== ver) useClosing(old); return; } // 다른 창이 먼저 받아 두었으면 그것으로 바꿈
   const rec = { ver, blob: new Blob([await openLocked("closing.bin?" + encodeURIComponent(ver), key, say)], { type: "video/mp4" }) };
   await BGM.db("readwrite", (s) => s.put(rec, "closing")); useClosing(rec);
@@ -273,7 +274,7 @@ async function loadClosing(key, say) {
 let checking = false;
 async function checkClosing() {
   if (checking || setting) return; checking = true;
-  try { const k = await BGM.db("readonly", (s) => s.get("key")); if (k) await loadClosing(k); } catch (e) { console.warn("새 영상 확인 실패", e); } // 인터넷이 없으면 지금 영상을 그대로 씀
+  try { const k = await BGM.db("readonly", (s) => s.get("key")); if (k) { await loadQuiz(k); await loadClosing(k); } } catch (e) { console.warn("새 영상 확인 실패", e); } // 인터넷이 없으면 지금 영상을 그대로 씀
   checking = false;
 }
 let setting = false;

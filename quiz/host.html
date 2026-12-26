@@ -206,7 +206,7 @@ function onMsg(m) {
     if (!p || G.phase !== "question" || m.qi !== G.qi || (m.rd != null && m.rd !== G.round) || G.ans[m.pid]) return;
     const ms = Date.now() - G.startAt;
     if (ms > qTime(Q()) * 1000 + 800 || !(m.c >= 0 && m.c < Q().choices.length)) return;
-    G.ans[m.pid] = { c: m.c };
+    G.ans[m.pid] = { c: m.c, ms: Math.max(0, ms) };
     save(); updateCount();
     if (Object.keys(G.ans).length >= ids().length) setTimeout(() => G.phase === "question" && reveal(), 700);
     else throttleBroadcast();
@@ -251,16 +251,17 @@ function counts() { const c = Q().choices.map(() => 0); for (const a of Object.v
 const isOut = (p) => { if (!p.won || p.wonSet === G.set) return false;
   const w = G.setDone && G.players[G.lastWinnerId]; return !(w && p.wonNo > w.wonNo); };
 function eligible() { return Object.values(G.players).filter((p) => !isOut(p)); }
-function sorted() { return eligible().sort((a, b) => b.score - a.score || a.joined - b.joined); }
+// 점수가 같으면 맞힌 문제들에 걸린 시간의 합(setTime)이 짧은 사람이 앞
+function sorted() { return eligible().sort((a, b) => b.score - a.score || (a.setTime || 0) - (b.setTime || 0) || a.joined - b.joined); }
 function recomputeRanks() {
   let rank = 0, prev = null;
-  sorted().forEach((p, i) => { if (p.score !== prev) rank = i + 1; prev = p.score; p.rank = rank; });
+  sorted().forEach((p, i) => { const k = p.score + "/" + (p.setTime || 0); if (k !== prev) rank = i + 1; prev = k; p.rank = rank; });
   for (const p of Object.values(G.players)) if (isOut(p)) p.rank = 0;
 }
 // 이번 세트(교수님) 1등 뽑기: 세트 안에서 번 점수(setScore)가 가장 높은, 아직 안 뽑힌 사람
 function finalizeSet() {
   if (G.setDone) return;
-  const cand = eligible().filter((p) => (p.setScore || 0) > 0).sort((a, b) => (b.setScore || 0) - (a.setScore || 0) || a.joined - b.joined);
+  const cand = eligible().filter((p) => (p.setScore || 0) > 0).sort((a, b) => (b.setScore || 0) - (a.setScore || 0) || (a.setTime || 0) - (b.setTime || 0) || a.joined - b.joined);
   G.setDone = true;
   if (!cand.length) { G.lastWinnerId = null; return; }
   const winner = cand[0];
@@ -292,6 +293,7 @@ function reveal() {
     if (mult > 0 && ok) {
       speedRank = correctOrder.indexOf(id) + 1; // 1등으로 맞혔으면 1
       gain = (PTS + (SPEED_BONUS[speedRank - 1] || 0)) * mult;
+      p.setTime = (p.setTime || 0) + (a.ms || 0);
     }
     p.score += gain;
     p.setScore = (p.setScore || 0) + gain;
@@ -318,7 +320,7 @@ async function enterSet(n, restart) {
   if (!restart && isLast() && ["reveal", "board", "end"].includes(G.phase)) finalizeSet(); // 마지막 문제까지 끝났으면 1등 확정
   G.hist = G.hist || {};
   if (restart) { delete G.hist[n]; for (const p of Object.values(G.players)) if (p.wonSet === n) { p.won = false; delete p.wonSet; delete p.wonTitle; } }
-  else G.hist[G.set] = { phase: G.phase, qi: G.qi, done: G.setDone, win: G.lastWinnerId, sc: Object.fromEntries(Object.entries(G.players).map(([id, p]) => [id, p.score])) };
+  else G.hist[G.set] = { phase: G.phase, qi: G.qi, done: G.setDone, win: G.lastWinnerId, sc: Object.fromEntries(Object.entries(G.players).map(([id, p]) => [id, [p.score, p.setTime || 0]])) };
   G.set = n; quiz = book.sets[n];
   G.round = (G.round || 1) + 1; G.phase = "lobby"; G.qi = -1; G.ans = {}; G.scored = false; lastImgSent = {};
   const h = G.hist[n];
@@ -328,7 +330,7 @@ async function enterSet(n, restart) {
     else if (h.qi > 0) { G.phase = "board"; G.qi = h.qi - 1; } // 풀던 문제는 순위 화면에서 다시 시작
   }
   G.setDone = !!(h && h.done); G.lastWinnerId = (h && h.win) || null;
-  for (const [id, p] of Object.entries(G.players)) { const v = (h && h.sc[id]) || 0; Object.assign(p, { score: v, setScore: v, rank: 0, prevRank: 0, last: null }); }
+  for (const [id, p] of Object.entries(G.players)) { const [v, ms] = [].concat((h && h.sc[id]) || 0, 0); Object.assign(p, { score: v, setScore: v, setTime: ms, rank: 0, prevRank: 0, last: null }); }
   if (h) recomputeRanks();
   setUrl(); save(); render(); broadcast();
 }
@@ -426,7 +428,7 @@ function render(soft) {
   } else if (G.phase === "board") {
     const top = sorted().slice(0, 5);
     const winner = isLast() && G.lastWinnerId && G.players[G.lastWinnerId];
-    const banner = winner ? `<div class="winbanner">🏆 이번 세트의 1등은 <b>${esc(winner.name)}</b>님! 축하해요~<br><small>(다음 세트도 퀴즈는 함께해요. 순위표에만 나오지 않아요)</small></div>` : "";
+    const banner = winner ? `<div class="winbanner">🏆 이번 세트의 1등은 <b>${esc(winner.name)}</b>님! 축하해요~<br>${top[1] && top[0] === winner && top[1].score === winner.score ? "<small>동점이라 정답을 더 빨리 맞힌 분이 1등이에요</small><br>" : ""}<small>(다음 세트도 퀴즈는 함께해요. 순위표에만 나오지 않아요)</small></div>` : "";
     v.innerHTML = `<div class="board">
       <div>${banner}<h2 class="title-deco">${isLast() ? "최종 순위 발표 직전!" : "현재 순위"}</h2><div class="rank">${top.map((p, i) => {
         const mv = p.prevRank && p.prevRank > p.rank ? `▲${p.prevRank - p.rank}` : "";
